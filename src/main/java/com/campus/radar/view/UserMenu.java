@@ -58,12 +58,12 @@ public class UserMenu {
             Cli.banner("控制台");
             Cli.breadcrumb("用户端");
             Cli.item("1", "全部活动", "按积分排序展示");
-            Cli.item("2", "我的订阅", "增删关键词，即时生效");
-            Cli.item("3", "订阅匹配", "命中我的订阅关键词");
-            Cli.item("4", "新活动提醒", "扫描并按规则提醒");
-            Cli.item("5", "我的达标档案", "六类分明细与达标判定");
-            Cli.item("6", "报名参与活动", "报名后生成待审核积分流水");
-            Cli.item("7", "提醒规则设置", "类别/最低分/关键词自助增删");
+            Cli.item("2", "报名参与活动", "报名后生成待审核积分流水");
+            Cli.item("3", "我的订阅", "增删关键词，即时生效");
+            Cli.item("4", "订阅匹配", "命中我的订阅关键词");
+            Cli.item("5", "新活动提醒", "扫描并按规则提醒");
+            Cli.item("6", "提醒规则设置", "类别/最低分/关键词自助增删");
+            Cli.item("7", "我的达标档案", "六类分明细与达标判定");
             Cli.item("0", "退出登录", "返回登录页");
             Cli.footer("输入编号选择", studentBrief.isEmpty() ? "当前学生 " + studentNo
                     : studentBrief + " · " + studentNo);
@@ -72,12 +72,12 @@ public class UserMenu {
             if (c == null) { Cli.info("输入结束，已退出用户端"); return; }
             switch (c) {
                 case "1" -> { pageActivities(in); }
-                case "2" -> { manageSubscriptions(in); }
-                case "3" -> { showMatches(in); }
-                case "4" -> { doRemind(in); }
-                case "5" -> { showProfile(in); }
-                case "6" -> { joinActivity(in); }
-                case "7" -> { manageReminderRules(in); }
+                case "2" -> { joinActivity(in); }
+                case "3" -> { manageSubscriptions(in); }
+                case "4" -> { showMatches(in); }
+                case "5" -> { doRemind(in); }
+                case "6" -> { manageReminderRules(in); }
+                case "7" -> { showProfile(in); }
                 case "0", "b" -> { Cli.clear(); Cli.ok("已退出用户端"); System.out.println(); return; }
                 default -> { Cli.err("无效选择，请输入 0~7"); Cli.pause(in); }
             }

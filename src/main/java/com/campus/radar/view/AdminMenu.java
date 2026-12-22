@@ -47,18 +47,18 @@ public class AdminMenu {
         List<StudentProfile> all = profileDao.listAll(); // 画像列表与学号查询共用，只查一次
         while (true) {
             Cli.clear();
-            Cli.banner("管理端 · 控制台", "活动管理 / 学生档案 / 计分规则");
+            Cli.banner("管理端 · 控制台", "活动管理 / 学生档案 / 积分统计 / 用户与数据");
             Cli.breadcrumb("管理端");
             Cli.item("1", "全部活动", "按编号列出");
             Cli.item("2", "按积分排序", "高积分优先");
-            Cli.item("3", "学生画像", "分页列出全部真实学生");
-            Cli.item("4", "按学号查询", "输入 12 位学号查档案");
-            Cli.item("5", "积分规则", "六类规则口径说明");
-            Cli.item("6", "发布活动", "录入并发布新活动");
-            Cli.item("7", "删除活动", "下架或彻底删除");
+            Cli.item("3", "发布活动", "录入并发布新活动");
+            Cli.item("4", "删除活动", "下架或彻底删除");
+            Cli.item("5", "学生画像", "分页列出全部真实学生");
+            Cli.item("6", "按学号查询", "输入 12 位学号查档案");
+            Cli.item("7", "积分规则", "六类规则口径说明");
             Cli.item("8", "积分审核", "待审核流水通过/驳回，写审核记录");
-            Cli.item("9", "订阅管理", "跨用户查看与删除订阅关键词");
-            Cli.item("10", "分类统计", "六类积分分布与达标率");
+            Cli.item("9", "分类统计", "六类积分分布与达标率");
+            Cli.item("10", "订阅管理", "跨用户查看与删除订阅关键词");
             Cli.item("11", "用户管理", "查询用户、启停与角色调整");
             Cli.item("12", "数据源切换", "并发采集+去重入库");
             Cli.item("0", "退出登录", "返回登录页");
@@ -69,14 +69,14 @@ public class AdminMenu {
             switch (c) {
                 case "1" -> pageActivities(activityDao.listAll(), in);
                 case "2" -> pageActivities(activityService.sortByScore(activityDao.listAll()), in);
-                case "3" -> pageStudents(all, in);
-                case "4" -> queryStudent(all, in);
-                case "5" -> rulePage(in);
-                case "6" -> publishActivity(in);
-                case "7" -> deleteActivity(in);
+                case "3" -> publishActivity(in);
+                case "4" -> deleteActivity(in);
+                case "5" -> pageStudents(all, in);
+                case "6" -> queryStudent(all, in);
+                case "7" -> rulePage(in);
                 case "8" -> auditPage(in);
-                case "9" -> subscriptionAdminPage(in);
-                case "10" -> categoryStatsPage(in);
+                case "9" -> categoryStatsPage(in);
+                case "10" -> subscriptionAdminPage(in);
                 case "11" -> userManagePage(in);
                 case "12" -> dataSourcePage(in);
                 case "0", "b" -> { Cli.clear(); Cli.ok("已退出管理端"); System.out.println(); return; }
