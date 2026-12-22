@@ -21,6 +21,13 @@
             <version>5.10.2</version>
             <scope>test</scope>
         </dependency>
+
+        <!-- BCrypt 校验（支持 data.sql 中 $2b$ 哈希），对齐飞书 AuthService 的 BCrypt.checkpw -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+            <version>6.3.3</version>
+        </dependency>
     </dependencies>
 
     <build>

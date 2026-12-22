@@ -1,6 +1,6 @@
 package com.campus.radar.dao;
 
-import com.campus.radar.db.DbUtil;
+import com.campus.radar.util.DbUtil;
 import com.campus.radar.model.StudentProfile;
 import java.sql.*;
 import java.util.ArrayList;

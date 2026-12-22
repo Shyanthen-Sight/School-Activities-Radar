@@ -2,51 +2,43 @@ package com.campus.radar;
 
 import com.campus.radar.dao.ActivityDao;
 import com.campus.radar.dao.StudentProfileDao;
-import com.campus.radar.db.DbUtil;
 import com.campus.radar.entity.Activity;
-import com.campus.radar.entity.ActivityFactory;
-import com.campus.radar.entity.Competition;
-import com.campus.radar.entity.Lecture;
-import com.campus.radar.entity.Volunteer;
 import com.campus.radar.model.StudentProfile;
+import com.campus.radar.util.DbUtil;
+import com.campus.radar.view.Cli;
+import com.campus.radar.view.LoginView;
 
 import java.util.List;
+import java.util.Scanner;
 
+/**
+ * 校园活动雷达 · 启动入口。
+ * 默认进入双端 CLI 登录；带参数 demo 走无交互演示（便于打包验证与答辩展示）。
+ */
 public class Main {
     public static void main(String[] args) throws Exception {
-        System.out.println("校园活动雷达启动");
+        if (args.length > 0 && "demo".equalsIgnoreCase(args[0])) {
+            demo();
+        } else {
+            DbUtil.setAccount("radar_reader");
+            new LoginView().run(new Scanner(System.in));
+        }
+        DbUtil.close();
+    }
 
-        // ===== 第 3 步成果：连库查询学生画像 =====
+    /** 无交互演示：连库查询 + 多态计分 + F01 采集链 */
+    private static void demo() throws Exception {
+        Cli.title("校园活动雷达 · 演示模式");
         StudentProfileDao dao = new StudentProfileDao();
-        System.out.println("学生数：" + dao.countAll());
+        Cli.ok("学生数：" + dao.countAll());
         for (StudentProfile s : dao.listAll()) {
-            System.out.println(s.getStudentNo() + "  " + s.getName()
+            System.out.println("  " + s.getStudentNo() + "  " + s.getName()
                     + "  " + s.getStudentType() + "  德育" + s.getDeScore());
         }
-
-        // ===== 第 4 步成果：继承体系与多态计分（手工造对象）=====
-        System.out.println("--- 多态计分演示（手工造对象）---");
-        Activity a1 = ActivityFactory.create("Lecture");
-        ((Lecture) a1).setHours(2);
-        Activity a2 = ActivityFactory.create("Competition");
-        ((Competition) a2).setLevel("省级");
-        ((Competition) a2).setAward("一等奖");
-        Activity a3 = ActivityFactory.create("Volunteer");
-        ((Volunteer) a3).setServiceHours(3);
-        for (Activity a : new Activity[]{a1, a2, a3}) {
-            System.out.println(a.summary());
-        }
-
-        // ===== 第 5 步成果：F01 采集 + F03 算分（从库读真实活动）=====
-        System.out.println("--- 从数据库读取活动（F01→F03）---");
-        ActivityDao activityDao = new ActivityDao();
-        List<Activity> activities = activityDao.listAll();
+        List<Activity> activities = new ActivityDao().listAll();
         for (Activity a : activities) {
-            System.out.println(a.getId() + "  " + a.summary()
-                    + "  [来源:" + a.getSource() + "]");
+            System.out.println("  " + a.getId() + "  " + a.summary() + "  [来源:" + a.getSource() + "]");
         }
-        System.out.println("共采集 " + activities.size() + " 条活动");
-
-        DbUtil.close();
+        Cli.ok("共采集 " + activities.size() + " 条活动");
     }
 }
