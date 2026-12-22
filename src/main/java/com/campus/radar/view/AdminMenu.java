@@ -19,105 +19,68 @@ public class AdminMenu {
     private final ActivityService activityService = new ActivityService(activityDao);
 
     public void run(Scanner in) throws Exception {
+        List<StudentProfile> all = profileDao.listAll(); // 画像列表与学号查询共用，只查一次
         while (true) {
             Cli.clear();
             Cli.banner("管理端 · 控制台", "活动管理 / 学生档案 / 计分规则");
             Cli.breadcrumb("管理端");
-            Cli.item("1", "活动中心", "查看全部活动 (M01)");
-            Cli.item("2", "学生画像", "查询真实学生档案 (M05)");
-            Cli.item("3", "积分规则", "六类规则口径说明 (M03)");
+            Cli.item("1", "全部活动", "按 id 列出 (M01)");
+            Cli.item("2", "按积分排序", "高积分优先");
+            Cli.item("3", "学生画像", "分页列出全部真实学生 (M05)");
+            Cli.item("4", "按学号查询", "输入 12 位学号查档案");
+            Cli.item("5", "积分规则", "六类规则口径说明 (M03)");
             Cli.item("0", "退出登录", "返回登录页");
-            Cli.footer("输入编号进入", "管理员 · 系统控制台");
+            Cli.footer("输入编号选择", "管理员 · 系统控制台");
 
             String c = Cli.cmd(in);
             if (c == null) { Cli.info("输入结束，已退出管理端"); return; }
             switch (c) {
-                case "1" -> activityPage(in);
-                case "2" -> studentPage(in);
-                case "3" -> rulePage(in);
-                case "0", "b", "4" -> { Cli.clear(); Cli.ok("已退出管理端"); System.out.println(); return; }
-                default -> { Cli.err("无效选择，请输入 0~3"); Cli.pause(in); }
+                case "1" -> pageActivities(activityDao.listAll(), in);
+                case "2" -> pageActivities(activityService.sortByScore(activityDao.listAll()), in);
+                case "3" -> pageStudents(all, in);
+                case "4" -> queryStudent(all, in);
+                case "5" -> rulePage(in);
+                case "0", "b", "6" -> { Cli.clear(); Cli.ok("已退出管理端"); System.out.println(); return; }
+                default -> { Cli.err("无效选择，请输入 0~5"); Cli.pause(in); }
             }
         }
     }
 
-    /** 活动中心子页 */
-    private void activityPage(Scanner in) throws SQLException {
-        while (true) {
-            Cli.clear();
-            Cli.banner("活动中心", "活动库一览");
-            Cli.breadcrumb("管理端", "活动中心");
-            Cli.item("1", "全部活动", "按 id 列出");
-            Cli.item("2", "按积分排序", "高积分优先");
-            Cli.item("0", "返回上一级", "回到管理端菜单");
-            Cli.footer("输入编号选择");
-
-            String c = Cli.cmd(in);
-            if (c == null) return;
-            switch (c) {
-                case "1" -> { pageActivities(activityDao.listAll(), in); }
-                case "2" -> { pageActivities(activityService.sortByScore(activityDao.listAll()), in); }
-                case "0", "b", "3" -> { return; }
-                default -> { Cli.err("无效选择"); Cli.pause(in); }
-            }
+    /** 按学号精确查询学生档案（主菜单直达） */
+    private void queryStudent(List<StudentProfile> all, Scanner in) throws SQLException {
+        System.out.print("    学号：");
+        String no = readNo(in);
+        if (no == null || no.equalsIgnoreCase("b")) return;
+        StudentProfile found = null;
+        for (StudentProfile s : all) if (s.getStudentNo().equals(no)) { found = s; break; }
+        Cli.clear();
+        Cli.banner("学生画像 · 详情");
+        Cli.breadcrumb("管理端", "学生画像 · 详情");
+        if (found == null) {
+            Cli.err("未找到该学号：" + no);
+        } else {
+            Cli.section("基本信息");
+            Cli.keyValue(new String[][]{
+                    {"学号", found.getStudentNo()},
+                    {"姓名", found.getName()},
+                    {"性别", nullToDash(found.getGender())},
+                    {"学生类型", nullToDash(found.getStudentType())},
+                    {"年级", nullToDash(found.getGrade())},
+                    {"专业", nullToDash(found.getMajor())},
+                    {"班级", nullToDash(found.getClassName())}
+            });
+            Cli.section("六类得分明细");
+            Cli.keyValue(new String[][]{
+                    {"德育", fmt(found.getDeScore())},
+                    {"智育", fmt(found.getIntScore())},
+                    {"体育", fmt(found.getPeScore())},
+                    {"美育", fmt(found.getAeScore())},
+                    {"劳育", fmt(found.getLeScore())},
+                    {"X模块", fmt(found.getxScore())},
+                    {"合计", fmt(totalOf(found))}
+            }, true);
         }
-    }
-
-    /** 学生画像子页：支持输入学号精确查询 */
-    private void studentPage(Scanner in) throws SQLException {
-        List<StudentProfile> all = profileDao.listAll();
-        while (true) {
-            Cli.clear();
-            Cli.banner("学生画像", "本校真实数据 · 共 " + all.size() + " 人");
-            Cli.breadcrumb("管理端", "学生画像");
-            Cli.item("1", "查看全部", "分页列出画像");
-            Cli.item("2", "按学号查询", "输入 12 位学号");
-            Cli.item("0", "返回上一级", "回到管理端菜单");
-            Cli.footer("输入编号选择");
-
-            String c = Cli.cmd(in);
-            if (c == null) return;
-            switch (c) {
-                case "1" -> pageStudents(all, in);
-                case "2" -> {
-                    System.out.print("    学号：");
-                    String no = readNo(in);
-                    if (no == null || no.equalsIgnoreCase("b")) continue;
-                    StudentProfile found = null;
-                    for (StudentProfile s : all) if (s.getStudentNo().equals(no)) { found = s; break; }
-                    Cli.clear();
-                    Cli.banner("学生画像 · 详情");
-                    Cli.breadcrumb("管理端", "学生画像", no);
-                    if (found == null) {
-                        Cli.err("未找到该学号：" + no);
-                    } else {
-                        Cli.section("基本信息");
-                        Cli.keyValue(new String[][]{
-                                {"学号", found.getStudentNo()},
-                                {"姓名", found.getName()},
-                                {"性别", nullToDash(found.getGender())},
-                                {"学生类型", nullToDash(found.getStudentType())},
-                                {"年级", nullToDash(found.getGrade())},
-                                {"专业", nullToDash(found.getMajor())},
-                                {"班级", nullToDash(found.getClassName())}
-                        });
-                        Cli.section("六类得分明细");
-                        Cli.keyValue(new String[][]{
-                                {"德育", fmt(found.getDeScore())},
-                                {"智育", fmt(found.getIntScore())},
-                                {"体育", fmt(found.getPeScore())},
-                                {"美育", fmt(found.getAeScore())},
-                                {"劳育", fmt(found.getLeScore())},
-                                {"X模块", fmt(found.getxScore())},
-                                {"合计", fmt(totalOf(found))}
-                        }, true);
-                    }
-                    Cli.pause(in);
-                }
-                case "0", "b", "3" -> { return; }
-                default -> { Cli.err("无效选择"); Cli.pause(in); }
-            }
-        }
+        Cli.pause(in);
     }
 
     /** 积分规则子页 */
@@ -144,8 +107,8 @@ public class AdminMenu {
         int page = 1;
         while (true) {
             Cli.clear();
-            Cli.banner("活动中心 · 全部活动", "共 " + list.size() + " 条 · 第 " + page + "/" + total + " 页");
-            Cli.breadcrumb("管理端", "活动中心", "全部活动");
+            Cli.banner("全部活动", "共 " + list.size() + " 条 · 第 " + page + "/" + total + " 页");
+            Cli.breadcrumb("管理端", "全部活动");
             int from = (page - 1) * size, to = Math.min(from + size, list.size());
             String[][] rows = new String[to - from][];
             for (int i = from; i < to; i++) {
@@ -172,7 +135,7 @@ public class AdminMenu {
         while (true) {
             Cli.clear();
             Cli.banner("学生画像 · 全部", "共 " + list.size() + " 人 · 第 " + page + "/" + total + " 页");
-            Cli.breadcrumb("管理端", "学生画像", "全部");
+            Cli.breadcrumb("管理端", "学生画像");
             int from = (page - 1) * size, to = Math.min(from + size, list.size());
             String[][] rows = new String[to - from][];
             for (int i = from; i < to; i++) {
