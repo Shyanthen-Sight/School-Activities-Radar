@@ -16,7 +16,21 @@ public abstract class Activity {
     public abstract double calcScore();
 
     public String summary() {
-        return title + " [" + categoryCode + "] " + calcScore() + "分";
+        return title + " [" + getCategoryName() + "] " + calcScore() + "分";
+    }
+
+    /** 类别中文名：DE=德育 INT=智育 PE=体育 AE=美育 LE=劳动教育 X=X模块；未知原样返回 */
+    public String getCategoryName() {
+        if (categoryCode == null) return "";
+        switch (categoryCode.trim().toUpperCase()) {
+            case "DE":  return "德育";
+            case "INT": return "智育";
+            case "PE":  return "体育";
+            case "AE":  return "美育";
+            case "LE":  return "劳动教育";
+            case "X":   return "X模块";
+            default:    return categoryCode;
+        }
     }
 
     public long getId() { return id; }

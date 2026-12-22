@@ -93,7 +93,7 @@ public class UserMenu {
             for (int i = from; i < to; i++) {
                 Activity a = sorted.get(i);
                 rows[i - from] = new String[]{String.valueOf(a.getId()), a.getTitle(),
-                        a.getCategoryCode(), a.getEstimatedScore() + "分"};
+                        a.getCategoryName(), a.getEstimatedScore() + "分"};
             }
             Cli.table(new String[]{"ID", "活动标题", "类别", "积分"}, rows);
             Cli.footer("n 下一页 · p 上一页 · b 返回 (" + (from + 1) + "-" + to + " / " + sorted.size() + ")");
