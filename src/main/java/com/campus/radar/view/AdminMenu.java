@@ -38,7 +38,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Scanner;
 
-/** 管理端菜单：分层导航，主菜单 → 子页面，每页可返回上一级。 */
+/** 管理端菜单：主菜单扁平直达，交互页支持返回上一级。 */
 public class AdminMenu {
     private final ActivityDao activityDao = new ActivityDao();
     private final StudentProfileDao profileDao = new StudentProfileDao();

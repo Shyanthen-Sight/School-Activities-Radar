@@ -7,7 +7,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 积分流水 DAO（F06 入账 + F07 汇总，飞书 10.4 约束：只统计 status=1） */
+/** 积分流水 DAO（入账 + 汇总；达标只统计 status=1） */
 public class ScoreRecordDao extends BaseDao {
 
     /** 按学号汇总六类通过分（status=1），返回 [DE,INT,PE,AE,LE,X] */

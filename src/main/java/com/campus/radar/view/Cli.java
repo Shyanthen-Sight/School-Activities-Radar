@@ -3,14 +3,8 @@ package com.campus.radar.view;
 import java.util.Scanner;
 
 /**
- * CLI 视觉与导航工具（v3 · Catppuccin Mocha 配色）。
- * 设计原则（参考 Rich / Ink / Bubbletea 等现代 TUI 的共性）：
- *  1. 三段式布局：品牌头 header → 内容区 → 底部状态栏 status bar，中间留白呼吸。
- *  2. 语义化配色：颜色承载含义（蓝=焦点/标题、青=区块、绿=成功、红=错误、黄=警告、
- *     紫=强调、灰=次要），且每个状态都配图标/文字，不靠颜色单打独斗（色盲友好）。
- *  3. 单线细框 + 字符画分区，克制不花哨；数字右对齐、文本左对齐，竖向成列。
- *  4. 每个界面都能自解释：顶部告诉你"在哪"，底部告诉你"能按什么"。
- * 配色取自 Catppuccin Mocha 主题，映射到 ANSI 256 色以兼容主流终端。
+ * CLI 视觉与导航工具（Catppuccin Mocha 配色，ANSI 256 色）。
+ * 三段式布局：品牌头 → 内容区 → 底部状态栏；语义化配色并配图标，不单靠颜色传达含义。
  */
 public final class Cli {
     // ---- 基础 ANSI 属性 ----
@@ -44,11 +38,7 @@ public final class Cli {
     private static final String I_INFO = "·";
     private static final String I_WARN = "!";
 
-    /**
-     * 清屏并把光标移到左上角——每次切换界面调用。
-     * 2J 清可视屏、3J 清滚动缓冲区、H 归位：三者结合确保旧菜单不会残留，
-     * 即便终端开了滚动回滚也只显示当前界面。
-     */
+    /** 清屏并归位光标：2J 清可视屏、3J 清滚动缓冲、H 归位，避免切界面时旧菜单残留 */
     public static void clear() {
         System.out.print("\u001B[2J\u001B[3J\u001B[H");
         System.out.flush();
@@ -57,12 +47,7 @@ public final class Cli {
     /** 顶部品牌头（无副标题） */
     public static void banner(String title) { banner(title, null); }
 
-    /**
-     * 顶部品牌头：三行框，标题嵌顶边，副标题独占一行，底边收口。
-     * ┌── 标题 ─────────┐
-     * │ 副标题          │
-     * └─────────────────┘
-     */
+    /** 顶部品牌头：标题嵌顶边，副标题可选独占一行 */
     public static void banner(String title, String subtitle) {
         System.out.println();
         String top = "  ┌── " + title + " " + repeat("─", Math.max(2, W - 4 - width(title))) + "┐";
@@ -91,11 +76,7 @@ public final class Cli {
                 + SURFACE + repeat("─", Math.max(2, W - width(s) - 2)) + RESET);
     }
 
-    /**
-     * 菜单项：键帽式编号 [n]（紫）+ 名称（正文）+ 说明（暗色）。
-     * 编号帽固定宽度，保证 [1] 与 [10] 的名称/说明左边界严格对齐；
-     * 名称列固定宽度，说明列起点一致。
-     */
+    /** 菜单项：编号帽与名称列固定宽度，保证 [1] 与 [10] 的说明左边界对齐 */
     public static void item(String key, String label, String hint) {
         String cap = pad("[" + key + "]", 4); // 单/双位编号统一占 4 列
         System.out.println("    " + BOLD + MAUVE + cap + RESET + "  "
@@ -118,11 +99,10 @@ public final class Cli {
             int rightW = width(status);
             int gap = inner - leftW - rightW;
             if (gap >= 2) {
-                // 单行：左操作提示，右状态右对齐到框线右端
                 System.out.println("  " + DIM + SURFACE + left + RESET
                         + " ".repeat(gap) + SUBTXT + status + RESET);
             } else {
-                // 状态过长：提示独占一行，状态右对齐另起一行，绝不撑破框线
+                // 状态过长则另起一行，不撑破框线
                 System.out.println("  " + DIM + SURFACE + left + RESET);
                 System.out.println("  " + SUBTXT + " ".repeat(Math.max(0, inner - rightW)) + status + RESET);
             }
@@ -155,7 +135,6 @@ public final class Cli {
                 if (!isNumeric(v)) numeric[i] = false;
             }
         }
-        // 表头
         StringBuilder head = new StringBuilder("      " + BOLD + BLUE);
         for (int i = 0; i < n; i++) {
             head.append(numeric[i] ? padLeft(headers[i], w[i]) : pad(headers[i], w[i]));
@@ -166,7 +145,6 @@ public final class Cli {
         for (int x : w) total += x;
         total += 3 * (n - 1);
         System.out.println("      " + SURFACE + repeat("─", total) + RESET);
-        // 数据行
         for (String[] row : rows) {
             StringBuilder r = new StringBuilder("      " + TEXT);
             for (int i = 0; i < n; i++) {
@@ -178,11 +156,7 @@ public final class Cli {
         }
     }
 
-    /**
-     * 键值对列表：标签列等宽对齐，值紧随其后。适合详情页（如学生档案），
-     * 避免横向多列表格因单个长字段（如班级名）撑破边框、表头与数据错位。
-     * emphasizeLast=true 时最后一行加分隔线并高亮（用于合计）。
-     */
+    /** 键值对列表：标签列等宽，值紧随其后；emphasizeLast 时末行加分隔线并高亮 */
     public static void keyValue(String[][] pairs) { keyValue(pairs, false); }
 
     public static void keyValue(String[][] pairs, boolean emphasizeLast) {
@@ -193,7 +167,6 @@ public final class Cli {
             valueW = Math.max(valueW, width(p[1] == null ? "—" : p[1]));
         }
         labelW += 2;
-        // 分隔线宽度 = 标签列 + 值列最大宽，与整行内容右边界齐平
         int lineW = Math.min(W, labelW + valueW);
         for (int i = 0; i < pairs.length; i++) {
             boolean em = emphasizeLast && i == pairs.length - 1;
@@ -205,11 +178,7 @@ public final class Cli {
         }
     }
 
-    /**
-     * 横向条形图。labels/values/texts 一一对应，max 为满格刻度值。
-     * colors 每行一个 ANSI 色（可传 null 用单色），track=true 时尾部用 ░ 补足到满格。
-     * 布局：标签列统一宽 + 刻度行 + 条形列 + 数值列右对齐，中文按显示宽度补齐。
-     */
+    /** 横向条形图：labels/values/texts 一一对应，max 为满格刻度；track=true 尾部用 ░ 补足 */
     public static void barChart(String[] labels, double[] values, String[] texts,
                                 double max, int barWidth, String[] colors, boolean track) {
         int labelW = 0, textW = 0;
@@ -218,7 +187,6 @@ public final class Cli {
         labelW = Math.max(labelW + 2, CHART_LABEL_W);
         textW = Math.max(textW, CHART_TEXT_W);
 
-        // 刻度行：0 在左、最大值右对齐，和条形列起点严格对齐
         String maxText = chartMax(max);
         int gap = Math.max(1, barWidth - 1 - width(maxText));
         System.out.println("      " + DIM + SUBTXT + pad("刻度", labelW) + RESET
@@ -238,10 +206,7 @@ public final class Cli {
         }
     }
 
-    /**
-     * 成对条形图：每个标签两行（我的值 / 平均值），共用同一刻度，便于直接对比。
-     * 我的值用 █ + 蓝，平均值用 ▒ + 青，░ 表示距满格剩余。
-     */
+    /** 成对条形图：每个标签两行（我的值 █ / 平均值 ▒），共用同一刻度便于对比 */
     public static void compareChart(String[] labels, double[] mine, double[] avg,
                                     String[] mineTexts, String[] avgTexts,
                                     double max, int barWidth) {
@@ -303,31 +268,25 @@ public final class Cli {
         return String.format("%.2f", max);
     }
 
-    /**
-     * 带边框的单行输入：顶边标题框 + 输入行（左右框线）+ 底边收口。
-     * 三段边框显示宽度严格一致；先画出完整输入框，再把光标移回输入起点，
-     * 避免“输入时框线缺右边/底边、回车后又多一行空白”的显示错位。
-     */
+    /** 带边框的单行输入：先画完整边框再回移光标，避免输入时缺右边/底边 */
     public static String input(Scanner in, String label) {
-        int boxW = W + 2;                               // 与 banner / breadcrumb 同宽（含 2 空格缩进共 64 列）
+        int boxW = W + 2;
         int labelW = width(label);
-        int topDashes = Math.max(2, boxW - labelW - 5); // 顶边：┌─ 标签 ─…┐ 总宽 = boxW
-        int inner = boxW - 4;                           // 输入区：│ 内文 │ 总宽 = boxW
+        int topDashes = Math.max(2, boxW - labelW - 5);
+        int inner = boxW - 4;
 
         System.out.println(BOLD + BLUE + "  ┌─ " + label + " "
                 + repeat("─", topDashes) + "┐" + RESET);
-        // 预留输入区并画完整边框（底边在输入前就画好）
         System.out.println(BLUE + "  │ " + TEXT + " ".repeat(inner)
                 + RESET + BLUE + " │" + RESET + TEXT);
         System.out.println(BLUE + "  └" + "─".repeat(boxW - 2) + "┘" + RESET);
 
-        // 光标回到输入行起点（上移 2 行、右移 4 列：2 空格 + │ + 空格）
+        // 光标回到输入行起点（上移 2 行、右移 4 列）
         System.out.print("\u001B[2A\u001B[4C");
         System.out.flush();
 
         String s = readLine(in);
 
-        // 回车后光标落在底边行，下移一行再继续后续输出，避免覆盖底边框
         System.out.print(RESET + "\u001B[1B");
         System.out.flush();
         return s;

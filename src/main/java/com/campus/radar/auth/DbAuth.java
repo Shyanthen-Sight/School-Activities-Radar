@@ -5,11 +5,9 @@ import com.campus.radar.entity.User;
 import org.springframework.security.crypto.bcrypt.BCrypt;
 
 /**
- * 数据库认证实现（飞书 13 章修正：读 user 表 + BCrypt 校验，不再用配置文件明文）。
- * 登录口径：
- *   - 管理员：choice=1，用户名 admin，密码 admin123（BCrypt 校验）；
- *   - 学生：choice=2，用户名=学号，密码=学号后 6 位（user 表存后 6 位的 BCrypt 哈希）。
- * 认证成功后携带 userId 与 studentNo，供用户端做数据隔离。
+ * 数据库认证：读 user 表 + BCrypt 校验。
+ * 管理员（choice=1）admin/admin123；学生（choice=2）学号/学号后 6 位。
+ * 成功后携带 userId 与 studentNo 供数据隔离。
  */
 public class DbAuth implements AuthProvider {
     private final UserDao userDao;

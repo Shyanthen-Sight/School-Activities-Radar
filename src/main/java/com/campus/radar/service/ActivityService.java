@@ -16,10 +16,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/**
- * 活动采集服务（F01 并发采集 + F02 去重入库 + F03 算分排序）。
- * 飞书 6.1 / 二轮纠错：后台线程提交任务前显式绑定 radar_admin。
- */
+/** 活动采集服务：并发采集 + 去重入库 + 算分排序；后台线程显式绑定 radar_admin */
 public class ActivityService {
     private final ActivityDao activityDao;
     private final List<Fetcher> fetchers;

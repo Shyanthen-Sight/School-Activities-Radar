@@ -1,7 +1,7 @@
 package com.campus.radar.auth;
 
 /**
- * 认证结果（飞书 10.2 二轮纠错：login 统一返回 AuthResult，不越层创建菜单）。
+ * 认证结果：登录统一返回本对象，由视图层据此分发菜单。
  * 只有成功时才带 role、dbAccount、userId、studentNo。
  * 数据隔离：用户端菜单凭 userId（订阅/提醒）与 studentNo（档案）查询自己的数据。
  */

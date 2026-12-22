@@ -5,11 +5,7 @@ import com.campus.radar.model.StudentProfile;
 import java.math.BigDecimal;
 import java.util.List;
 
-/**
- * 学生画像统计服务。
- * 统一按 student_profile 画像快照口径计算六类均分与合计均分，
- * 供管理端图表与用户端个人对比图复用，保证两端平均分口径一致。
- */
+/** 学生画像统计：按画像快照计算六类均分与合计均分，供双端图表复用 */
 public final class StudentStatsService {
     private StudentStatsService() {}
 

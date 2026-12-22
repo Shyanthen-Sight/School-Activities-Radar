@@ -1,6 +1,6 @@
 package com.campus.radar.service;
 
-// 按学生类别选策略（飞书 11.2 三套身份分流）
+// 按学生类别选择达标策略
 public class ScoreRuleFactory {
     public static ScoreRule of(String studentType) {
         if (studentType == null) return new GraduateRule();

@@ -27,6 +27,8 @@ SOURCE data.sql;
 ```sql
 CREATE USER IF NOT EXISTS 'radar_reader'@'localhost' IDENTIFIED BY '只读账号密码';
 GRANT SELECT ON radar.* TO 'radar_reader'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON radar.subscription TO 'radar_reader'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON radar.reminder_rule TO 'radar_reader'@'localhost';
 
 CREATE USER IF NOT EXISTS 'radar_admin'@'localhost' IDENTIFIED BY '管理账号密码';
 GRANT SELECT, INSERT, UPDATE, DELETE ON radar.* TO 'radar_admin'@'localhost';

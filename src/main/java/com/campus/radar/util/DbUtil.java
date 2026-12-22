@@ -9,10 +9,8 @@ import java.sql.SQLException;
 import java.util.Properties;
 
 /**
- * 数据库连接工具（飞书 10.4）。
- * - ThreadLocal 保存连接，线程间隔离，并发采集不串号；
- * - setAccount 绑定逻辑账号，按账号取连接（radar_admin / radar_reader）；
- * - 若 config 未配某账号专属凭据，回退到 db.user/db.password，便于本地样例库运行。
+ * 数据库连接工具：ThreadLocal 隔离连接，setAccount 绑定账号（radar_admin / radar_reader）；
+ * 未配账号专属凭据时回退到 db.user/db.password。
  */
 public final class DbUtil {
     private static final ThreadLocal<Connection> HOLDER = new ThreadLocal<>();

@@ -20,7 +20,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
 
-/** 用户端菜单：分层导航，主菜单 → 子页面，每页可返回上一级。 */
+/** 用户端菜单：主菜单扁平直达，交互页支持返回上一级。 */
 public class UserMenu {
     private final Role role;
     private final String username;
@@ -361,7 +361,7 @@ public class UserMenu {
         }
     }
 
-    /** 我的数据图表：个人画像六类分 / 合计分 vs 同身份平均分（画像快照口径） */
+    /** 我的数据图表：个人六类分/合计分 vs 同年级同身份平均分（画像快照口径） */
     private void showMyCharts(Scanner in) throws SQLException {
         StudentProfile me = myProfile != null ? myProfile
                 : new StudentProfileDao().findByStudentNo(studentNo);

@@ -1,6 +1,6 @@
 package com.campus.radar.auth;
 
-/** 角色枚举（飞书 10.2：登录时按 choice 判别） */
+/** 角色枚举：登录时按选择判别 */
 public enum Role {
     ADMIN(1, "管理员", "radar_admin"),
     USER(2, "用户", "radar_reader");

@@ -1,6 +1,6 @@
 package com.campus.radar.service;
 
-// 研究生：只统计六类分布，不判定达标（飞书 11.2 / UT09 / UT13）
+// 研究生：只统计六类分布，不判定达标
 public class GraduateRule implements ScoreRule {
     @Override
     public ScoreResult judge(ScoreSummary s) {

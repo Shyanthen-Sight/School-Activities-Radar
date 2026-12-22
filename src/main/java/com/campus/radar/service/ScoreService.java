@@ -14,7 +14,7 @@ import java.sql.SQLException;
 
 /**
  * 积分服务（F06 参与入账 + F07 达标判定）。
- * 飞书二轮纠错：F06 先生成 participation + score_record(status=0)，审核通过(1)才计入达标。
+ * F06 先生成待审核流水(status=0)，审核通过(1)才计入达标。
  */
 public class ScoreService {
     private final ScoreRecordDao recordDao = new ScoreRecordDao();

@@ -14,10 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ActivityDao extends BaseDao {
-    /**
-     * F01 采集 + F03 算分：从库读活动，经工厂转成对应子类对象。
-     * 多态体现在：工厂返回 Activity 父类引用，summary() 内部调 calcScore() 自动分派到子类。
-     */
+    /** 从库读活动经工厂转成子类对象；通过父类引用调 calcScore() 体现多态 */
     public List<Activity> listAll() throws SQLException {
         String sql = "SELECT id, title, source, type, category_code, event_time, "
                    + "location, rule_desc, estimated_score, status FROM activity ORDER BY id";
@@ -80,10 +77,7 @@ public class ActivityDao extends BaseDao {
         }
     }
 
-    /**
-     * F02 去重入库：依赖 activity 表唯一键 uk_title_time(title, event_time)。
-     * 参数化 SQL + INSERT IGNORE，重复活动静默跳过；返回本次真实新增条数。
-     */
+    /** 去重入库：依赖唯一键 (title,event_time) + INSERT IGNORE，返回真实新增条数 */
     public int dedupInsert(List<Activity> list) throws SQLException {
         String sql = "INSERT IGNORE INTO activity(title, source, type, category_code, event_time, "
                    + "location, rule_desc, estimated_score, status) VALUES(?,?,?,?,?,?,?,?,1)";
@@ -140,10 +134,7 @@ public class ActivityDao extends BaseDao {
         return new int[]{0, 0, 0};
     }
 
-    /**
-     * M01 彻底删除活动：事务内先清子表关联（审核记录→流水→参与→提醒），再删活动本体。
-     * 注意：删除流水会影响学生积分统计，调用方需先向用户确认。
-     */
+    /** 彻底删除活动：事务内先清子表关联再删本体；会改变学生积分统计，调用方需先确认 */
     public boolean deleteById(long id) throws SQLException {
         Connection c = conn();
         boolean oldAuto = c.getAutoCommit();
