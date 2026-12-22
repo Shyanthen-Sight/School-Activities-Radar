@@ -87,6 +87,9 @@ public class AdminMenu {
 
     /** 按学号精确查询学生档案（主菜单直达） */
     private void queryStudent(List<StudentProfile> all, Scanner in) throws SQLException {
+        Cli.clear();
+        Cli.banner("按学号查询", "输入 12 位学号精确查询学生档案");
+        Cli.breadcrumb("管理端", "按学号查询");
         String no = Cli.input(in, "学号");
         if (no != null) no = no.trim();
         if (no == null || no.equalsIgnoreCase("b")) return;

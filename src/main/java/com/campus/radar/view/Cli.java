@@ -42,9 +42,13 @@ public final class Cli {
     private static final String I_INFO = "·";
     private static final String I_WARN = "!";
 
-    /** 清屏并把光标移到左上角——每次切换界面调用 */
+    /**
+     * 清屏并把光标移到左上角——每次切换界面调用。
+     * 2J 清可视屏、3J 清滚动缓冲区、H 归位：三者结合确保旧菜单不会残留，
+     * 即便终端开了滚动回滚也只显示当前界面。
+     */
     public static void clear() {
-        System.out.print("\u001B[2J\u001B[H");
+        System.out.print("\u001B[2J\u001B[3J\u001B[H");
         System.out.flush();
     }
 
