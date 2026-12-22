@@ -25,6 +25,7 @@ import com.campus.radar.service.ScoreResult;
 import com.campus.radar.service.ScoreRuleFactory;
 import com.campus.radar.service.ScoreService;
 import com.campus.radar.service.ScoreSummary;
+import com.campus.radar.service.StudentStatsService;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -565,27 +566,20 @@ public class AdminMenu {
         Cli.banner("图表统计 · " + type, "共 " + group.size() + " 人 · 数值来自真实库");
         Cli.breadcrumb("管理端", "图表统计", type);
 
-        // 一、六类平均分（画像快照）
+        // 一、六类平均分（画像快照）—— 与用户端对比图复用同一统计口径
         String[] cats = {"德育", "智育", "体育", "美育", "劳育", "X模块"};
-        double[] sums = new double[6];
-        for (StudentProfile s : group) {
-            sums[0] += nvl(s.getDeScore()).doubleValue();
-            sums[1] += nvl(s.getIntScore()).doubleValue();
-            sums[2] += nvl(s.getPeScore()).doubleValue();
-            sums[3] += nvl(s.getAeScore()).doubleValue();
-            sums[4] += nvl(s.getLeScore()).doubleValue();
-            sums[5] += nvl(s.getxScore()).doubleValue();
-        }
+        double[] avgs = StudentStatsService.averageByType(all, type).getSix();
         String[] catTexts = new String[6];
         double maxAvg = 0;
         for (int i = 0; i < 6; i++) {
-            double avg = group.isEmpty() ? 0 : sums[i] / group.size();
-            catTexts[i] = fmt(BigDecimal.valueOf(avg));
-            maxAvg = Math.max(maxAvg, avg);
+            catTexts[i] = fmt(BigDecimal.valueOf(avgs[i]));
+            maxAvg = Math.max(maxAvg, avgs[i]);
         }
         Cli.section("一、六类积分平均分（画像快照）");
-        Cli.barChart(cats, sums2avg(sums, group.size()), catTexts, maxAvg, 32,
-                new String[]{Cli.BLUE, Cli.TEAL, Cli.YELLOW, Cli.GREEN, Cli.MAUVE, Cli.RED}, false);
+        Cli.barChart(cats, avgs, catTexts, maxAvg, 32,
+                new String[]{Cli.BLUE, Cli.TEAL, Cli.YELLOW, Cli.GREEN, Cli.MAUVE, Cli.RED}, true);
+        Cli.chartNote("图例", "█ 各类平均分（分）  ░ 距满格剩余");
+        Cli.chartNote("口径", "满格=本组最高均分；数值保留两位小数");
 
         // 二、达标率进度条（按审核通过流水判定）
         Cli.section("二、达标率（按积分流水 status=1 判定）");
@@ -601,6 +595,8 @@ public class AdminMenu {
             Cli.barChart(new String[]{"达标率"}, new double[]{rate},
                     new String[]{String.format("%.1f%%", rate)}, 100, 32,
                     new String[]{rate >= 50 ? Cli.GREEN : Cli.YELLOW}, true);
+            Cli.chartNote("图例", "█ 已达标占比  ░ 未达标占比");
+            Cli.chartNote("口径", "达标率=达标人数/参与判定人数；满格=100%");
             Cli.info("达标 " + passed + " / 参与判定 " + judged + " 人");
         }
 
@@ -619,16 +615,12 @@ public class AdminMenu {
         for (int i = 0; i < 5; i++) {
             segV[i] = seg[i]; segText[i] = String.valueOf(seg[i]); maxSeg = Math.max(maxSeg, seg[i]);
         }
-        Cli.barChart(segNames, segV, segText, maxSeg, 32, null, false);
+        Cli.barChart(segNames, segV, segText, maxSeg, 32, null, true);
+        Cli.chartNote("图例", "█ 人数  ░ 距满格剩余");
+        Cli.chartNote("口径", "满格=本组人数最多的分数段");
+        Cli.chartNote("分组", "0-49 / 50-99 / 100-149 / 150-199 / ≥200");
 
         Cli.pause(in, "按回车返回身份选择…");
-    }
-
-    /** 把六类累加和换算为平均值数组 */
-    private static double[] sums2avg(double[] sums, int n) {
-        double[] out = new double[sums.length];
-        for (int i = 0; i < sums.length; i++) out[i] = n == 0 ? 0 : sums[i] / n;
-        return out;
     }
 
     /** M07 用户管理：分页查询用户、启停、角色调整 */

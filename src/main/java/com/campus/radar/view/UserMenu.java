@@ -12,6 +12,7 @@ import com.campus.radar.service.ReminderService;
 import com.campus.radar.service.ScoreResult;
 import com.campus.radar.service.ScoreService;
 import com.campus.radar.service.ScoreSummary;
+import com.campus.radar.service.StudentStatsService;
 import com.campus.radar.service.SubscriptionService;
 
 import java.math.BigDecimal;
@@ -29,6 +30,7 @@ public class UserMenu {
     private final String dbAccount;
     // 当前学生的完整档案摘要（姓名/年级/专业/班级），进入菜单时查询一次
     private String studentBrief = "";
+    private StudentProfile myProfile;
 
     private final ActivityDao activityDao = new ActivityDao();
     private final ActivityService activityService = new ActivityService(activityDao);
@@ -45,12 +47,12 @@ public class UserMenu {
 
     public void run(Scanner in) throws Exception {
         // 进入菜单时查询当前学生画像，拼出摘要（姓名 · 年级 · 专业）
-        StudentProfile sp = new StudentProfileDao().findByStudentNo(studentNo);
-        if (sp != null) {
+        myProfile = new StudentProfileDao().findByStudentNo(studentNo);
+        if (myProfile != null) {
             StringBuilder sb = new StringBuilder();
-            if (sp.getName() != null && !sp.getName().isEmpty()) sb.append(sp.getName());
-            if (sp.getGrade() != null && !sp.getGrade().isEmpty()) sb.append(" · ").append(sp.getGrade());
-            if (sp.getMajor() != null && !sp.getMajor().isEmpty()) sb.append(" · ").append(sp.getMajor());
+            if (myProfile.getName() != null && !myProfile.getName().isEmpty()) sb.append(myProfile.getName());
+            if (myProfile.getGrade() != null && !myProfile.getGrade().isEmpty()) sb.append(" · ").append(myProfile.getGrade());
+            if (myProfile.getMajor() != null && !myProfile.getMajor().isEmpty()) sb.append(" · ").append(myProfile.getMajor());
             studentBrief = sb.toString();
         }
         while (true) {
@@ -64,11 +66,12 @@ public class UserMenu {
             Cli.item("5", "新活动提醒", "扫描并按规则提醒");
             Cli.item("6", "提醒规则设置", "类别/最低分/关键词自助增删");
             Cli.item("7", "我的达标档案", "六类分明细与达标判定");
+            Cli.item("8", "我的数据图表", "我的分 vs 同身份平均分");
             Cli.item("0", "退出登录", "返回登录页");
             Cli.footer("输入编号选择", studentBrief.isEmpty() ? "当前学生 " + studentNo
                     : studentBrief + " · " + studentNo);
 
-            String c = Cli.promptCmd(in, "请选择功能（0~7）");
+            String c = Cli.promptCmd(in, "请选择功能（0~8）");
             if (c == null) { Cli.info("输入结束，已退出用户端"); return; }
             switch (c) {
                 case "1" -> { pageActivities(in); }
@@ -78,8 +81,9 @@ public class UserMenu {
                 case "5" -> { doRemind(in); }
                 case "6" -> { manageReminderRules(in); }
                 case "7" -> { showProfile(in); }
+                case "8" -> { showMyCharts(in); }
                 case "0", "b" -> { Cli.clear(); Cli.ok("已退出用户端"); System.out.println(); return; }
-                default -> { Cli.err("无效选择，请输入 0~7"); Cli.pause(in); }
+                default -> { Cli.err("无效选择，请输入 0~8"); Cli.pause(in); }
             }
         }
     }
@@ -355,6 +359,68 @@ public class UserMenu {
                 Cli.pause(in);
             }
         }
+    }
+
+    /** 我的数据图表：个人画像六类分 / 合计分 vs 同身份平均分（画像快照口径） */
+    private void showMyCharts(Scanner in) throws SQLException {
+        StudentProfile me = myProfile != null ? myProfile
+                : new StudentProfileDao().findByStudentNo(studentNo);
+        if (me == null) {
+            Cli.clear();
+            Cli.banner("我的数据图表");
+            Cli.breadcrumb("用户端", "我的数据图表");
+            Cli.err("未找到当前学号对应的学生画像");
+            Cli.pause(in);
+            return;
+        }
+
+        String type = (me.getStudentType() == null || me.getStudentType().isEmpty())
+                ? "未分组" : me.getStudentType();
+        boolean hasGrade = me.getGrade() != null && !me.getGrade().isEmpty();
+        String grade = hasGrade ? me.getGrade() : "未分级";
+        List<StudentProfile> all = new StudentProfileDao().listAll();
+        StudentStatsService.Averages avg = hasGrade
+                ? StudentStatsService.averageByGrade(all, me.getStudentType(), me.getGrade())
+                : StudentStatsService.averageByType(all, me.getStudentType());
+        String groupLabel = hasGrade ? "同年级" : "同身份";
+        double[] mine = StudentStatsService.sixOf(me);
+        double[] average = avg.getSix();
+
+        String[] names = {"德育", "智育", "体育", "美育", "劳育", "X模块"};
+        String[] mineText = new String[6];
+        String[] avgText = new String[6];
+        double max = 0;
+        for (int i = 0; i < 6; i++) {
+            mineText[i] = String.format("%.2f", mine[i]);
+            avgText[i] = String.format("%.2f", average[i]);
+            max = Math.max(max, Math.max(mine[i], average[i]));
+        }
+
+        Cli.clear();
+        Cli.banner("我的数据图表", "学号 " + studentNo + " · " + type
+                + " · " + grade + " · " + groupLabel + " " + avg.getCount() + " 人");
+        Cli.breadcrumb("用户端", "我的数据图表");
+
+        Cli.section("一、六类积分：我的分 vs " + groupLabel + "平均");
+        Cli.compareChart(names, mine, average, mineText, avgText, max, 32);
+        System.out.println();
+        Cli.compareNote("图例", "█ 我的分  ▒ " + groupLabel + "平均  ░ 距满格剩余");
+        Cli.compareNote("口径", hasGrade ? "画像快照；只统计同年级同身份学生"
+                : "画像快照；未填年级，按同身份统计");
+
+        Cli.section("二、合计积分对比");
+        double myTotal = StudentStatsService.totalOf(me);
+        double avgTotal = avg.getTotal();
+        Cli.compareChart(new String[]{"合计"}, new double[]{myTotal}, new double[]{avgTotal},
+                new String[]{String.format("%.2f", myTotal)},
+                new String[]{String.format("%.2f", avgTotal)},
+                Math.max(myTotal, avgTotal), 32);
+        System.out.println();
+        Cli.compareNote("图例", "█ 我的合计  ▒ " + groupLabel + "均分  ░ 剩余");
+        Cli.compareNote("提示", "达标档案按流水统计，口径不同");
+        if ("研究生".equals(type)) Cli.compareNote("说明", "研究生只统计不判定");
+
+        Cli.pause(in, "按回车返回用户端菜单…");
     }
 
     /** 展示真实学生档案：六类分 + 合计 + 达标结论 */

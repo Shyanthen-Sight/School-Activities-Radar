@@ -54,6 +54,8 @@ public class LoginView {
             if (pwd == null) { Cli.err("输入结束，已退出"); return; }
             if (pwd.trim().equalsIgnoreCase("b")) continue; // 返回身份选择
 
+            // 登录校验本身只需读 user 表，统一用只读账号，避免认证阶段使用 root 回退
+            DbUtil.setAccount("radar_reader");
             AuthResult result = authService.login(user.trim(), pwd.trim(), roleChoice);
             if (!result.isSuccess()) {
                 Cli.err("登录失败：身份、用户名或密码错误");
