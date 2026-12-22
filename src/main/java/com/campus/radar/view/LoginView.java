@@ -59,12 +59,8 @@ public class LoginView {
                 continue;
             }
 
-            // 分发菜单前先绑定数据库账号
+            // 分发菜单前先绑定数据库账号，校验通过后直接进入对应菜单（菜单自身会清屏绘制）
             DbUtil.setAccount(result.getDbAccount());
-            Cli.clear();
-            Cli.banner("登录成功", "欢迎 " + result.getRole().getLabel() + " · " + user.trim());
-            Cli.ok("身份校验通过，正在进入" + (result.getRole() == Role.ADMIN ? "管理端" : "用户端") + "…");
-            Cli.pause(in, "按回车继续…");
 
             if (result.getRole() == Role.ADMIN) {
                 new AdminMenu().run(in);
