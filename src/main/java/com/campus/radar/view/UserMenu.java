@@ -2,7 +2,9 @@ package com.campus.radar.view;
 
 import com.campus.radar.auth.Role;
 import com.campus.radar.dao.ActivityDao;
+import com.campus.radar.dao.StudentProfileDao;
 import com.campus.radar.entity.Activity;
+import com.campus.radar.model.StudentProfile;
 import com.campus.radar.service.ActivityService;
 import com.campus.radar.service.ReminderService;
 import com.campus.radar.service.ScoreResult;
@@ -22,6 +24,8 @@ public class UserMenu {
     // 登录态：userId 用于订阅/提醒，studentNo 用于档案/流水——均来自认证结果，实现数据隔离。
     private final long userId;
     private final String studentNo;
+    // 当前学生的完整档案摘要（姓名/年级/专业/班级），进入菜单时查询一次
+    private String studentBrief = "";
 
     private final ActivityDao activityDao = new ActivityDao();
     private final ActivityService activityService = new ActivityService(activityDao);
@@ -36,14 +40,24 @@ public class UserMenu {
     }
 
     public void run(Scanner in) throws Exception {
+        // 进入菜单时查询当前学生画像，拼出摘要（姓名 · 年级 · 专业）
+        StudentProfile sp = new StudentProfileDao().findByStudentNo(studentNo);
+        if (sp != null) {
+            StringBuilder sb = new StringBuilder();
+            if (sp.getName() != null && !sp.getName().isEmpty()) sb.append(sp.getName());
+            if (sp.getGrade() != null && !sp.getGrade().isEmpty()) sb.append(" · ").append(sp.getGrade());
+            if (sp.getMajor() != null && !sp.getMajor().isEmpty()) sb.append(" · ").append(sp.getMajor());
+            studentBrief = sb.toString();
+        }
         while (true) {
             Cli.clear();
-            Cli.banner("用户端 · 控制台", "欢迎 " + username + " · 活动查询 / 订阅 / 达标档案");
+            Cli.banner("用户端 · 控制台", "欢迎 " + (studentBrief.isEmpty() ? username : studentBrief));
             Cli.breadcrumb("用户端");
             Cli.item("1", "活动中心", "查询 / 排序 / 订阅 / 提醒 (U01~U04)");
             Cli.item("2", "我的达标档案", "个人画像与达标判定 (U05)");
             Cli.item("0", "退出登录", "返回登录页");
-            Cli.footer("输入编号进入", "当前学生 " + studentNo);
+            Cli.footer("输入编号进入", studentBrief.isEmpty() ? "当前学生 " + studentNo
+                    : studentBrief + " · " + studentNo);
 
             String c = Cli.cmd(in);
             if (c == null) { Cli.info("输入结束，已退出用户端"); return; }
