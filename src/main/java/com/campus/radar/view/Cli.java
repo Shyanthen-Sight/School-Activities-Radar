@@ -85,9 +85,14 @@ public final class Cli {
                 + SURFACE + repeat("─", Math.max(2, W - width(s) - 2)) + RESET);
     }
 
-    /** 菜单项：键帽式编号 [n]（紫）+ 名称（正文）+ 说明（暗色） */
+    /**
+     * 菜单项：键帽式编号 [n]（紫）+ 名称（正文）+ 说明（暗色）。
+     * 编号帽固定宽度，保证 [1] 与 [10] 的名称/说明左边界严格对齐；
+     * 名称列固定宽度，说明列起点一致。
+     */
     public static void item(String key, String label, String hint) {
-        System.out.println("    " + BOLD + MAUVE + "[" + key + "]" + RESET + "  "
+        String cap = pad("[" + key + "]", 4); // 单/双位编号统一占 4 列
+        System.out.println("    " + BOLD + MAUVE + cap + RESET + "  "
                 + TEXT + pad(label, 22) + RESET
                 + (hint == null || hint.isEmpty() ? "" : "  " + DIM + SUBTXT + hint + RESET));
     }
@@ -98,9 +103,24 @@ public final class Cli {
     public static void footer(String hint, String status) {
         System.out.println();
         System.out.println("  " + SURFACE + repeat("─", W + 2) + RESET);
-        System.out.println("  " + DIM + SURFACE + "操作 " + RESET + TEXT + (hint == null ? "" : hint) + RESET
-                + (status == null || status.isEmpty() ? ""
-                   : "  " + SURFACE + "│" + RESET + "  " + SUBTXT + status + RESET));
+        String left = "操作 " + (hint == null ? "" : hint);
+        if (status == null || status.isEmpty()) {
+            System.out.println("  " + DIM + SURFACE + left + RESET);
+        } else {
+            int inner = W + 2;                    // 框内内容宽度，与分隔线等宽
+            int leftW = width(left);
+            int rightW = width(status);
+            int gap = inner - leftW - rightW;
+            if (gap >= 2) {
+                // 单行：左操作提示，右状态右对齐到框线右端
+                System.out.println("  " + DIM + SURFACE + left + RESET
+                        + " ".repeat(gap) + SUBTXT + status + RESET);
+            } else {
+                // 状态过长：提示独占一行，状态右对齐另起一行，绝不撑破框线
+                System.out.println("  " + DIM + SURFACE + left + RESET);
+                System.out.println("  " + SUBTXT + " ".repeat(Math.max(0, inner - rightW)) + status + RESET);
+            }
+        }
         System.out.println();
     }
 
@@ -161,12 +181,18 @@ public final class Cli {
 
     public static void keyValue(String[][] pairs, boolean emphasizeLast) {
         int labelW = 0;
-        for (String[] p : pairs) labelW = Math.max(labelW, width(p[0]));
+        int valueW = 0;
+        for (String[] p : pairs) {
+            labelW = Math.max(labelW, width(p[0]));
+            valueW = Math.max(valueW, width(p[1] == null ? "—" : p[1]));
+        }
         labelW += 2;
+        // 分隔线宽度 = 标签列 + 值列最大宽，与整行内容右边界齐平
+        int lineW = Math.min(W, labelW + valueW);
         for (int i = 0; i < pairs.length; i++) {
             boolean em = emphasizeLast && i == pairs.length - 1;
             if (em) {
-                System.out.println("      " + SURFACE + "─".repeat(Math.min(W, labelW + 12)) + RESET);
+                System.out.println("      " + SURFACE + "─".repeat(lineW) + RESET);
             }
             System.out.println("      " + (em ? BOLD + GREEN : SUBTXT) + pad(pairs[i][0], labelW)
                     + (em ? BOLD + GREEN : TEXT) + (pairs[i][1] == null ? "—" : pairs[i][1]) + RESET);
