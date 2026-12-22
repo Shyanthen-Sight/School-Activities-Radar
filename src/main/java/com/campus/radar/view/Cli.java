@@ -3,25 +3,36 @@ package com.campus.radar.view;
 import java.util.Scanner;
 
 /**
- * CLI 视觉与导航工具（v2 设计）。
+ * CLI 视觉与导航工具（v3 · Catppuccin Mocha 配色）。
  * 设计原则（参考 Rich / Ink / Bubbletea 等现代 TUI 的共性）：
  *  1. 三段式布局：品牌头 header → 内容区 → 底部状态栏 status bar，中间留白呼吸。
- *  2. 语义化配色：颜色承载含义（青=焦点/标题、绿=成功、红=错误、黄=警告、灰=次要），
- *     且每个状态都配图标/文字，不靠颜色单打独斗（色盲友好）。
+ *  2. 语义化配色：颜色承载含义（蓝=焦点/标题、青=区块、绿=成功、红=错误、黄=警告、
+ *     紫=强调、灰=次要），且每个状态都配图标/文字，不靠颜色单打独斗（色盲友好）。
  *  3. 单线细框 + 字符画分区，克制不花哨；数字右对齐、文本左对齐，竖向成列。
  *  4. 每个界面都能自解释：顶部告诉你"在哪"，底部告诉你"能按什么"。
+ * 配色取自 Catppuccin Mocha 主题，映射到 ANSI 256 色以兼容主流终端。
  */
 public final class Cli {
-    // ---- 颜色与样式 ----
-    public static final String RESET   = "\u001B[0m";
-    public static final String BOLD    = "\u001B[1m";
-    public static final String DIM     = "\u001B[2m";
-    public static final String CYAN    = "\u001B[36m";
-    public static final String GREEN   = "\u001B[32m";
-    public static final String RED     = "\u001B[31m";
-    public static final String YELLOW  = "\u001B[33m";
-    public static final String BLUE    = "\u001B[34m";
-    public static final String MAGENTA = "\u001B[35m";
+    // ---- 基础 ANSI 属性 ----
+    public static final String RESET = "\u001B[0m";
+    public static final String BOLD  = "\u001B[1m";
+    public static final String DIM   = "\u001B[2m";
+
+    // ---- Catppuccin Mocha → ANSI 256 色 ----
+    private static String fg(int n) { return "\u001B[38;5;" + n + "m"; }
+    public static final String BLUE    = fg(111); // #89b4fa 标题/焦点
+    public static final String TEAL    = fg(116); // #94e2d5 区块/青
+    public static final String TEXT    = fg(189); // #cdd6f4 正文（柔和，非纯白）
+    public static final String SUBTXT  = fg(146); // #a6adc8 次要信息
+    public static final String GREEN   = fg(151); // #a6e3a1 成功
+    public static final String YELLOW  = fg(223); // #f9e2af 警告
+    public static final String RED     = fg(211); // #f38ba8 错误
+    public static final String MAUVE   = fg(183); // #cba6f7 强调/紫
+    public static final String SURFACE = fg(239); // #45475a 边框/分隔线
+
+    // 兼容旧别名
+    public static final String CYAN    = TEAL;
+    public static final String MAGENTA = MAUVE;
 
     private static final int W = 60; // 内容区宽度（显示字符数）
 
@@ -49,35 +60,36 @@ public final class Cli {
     public static void banner(String title, String subtitle) {
         System.out.println();
         String top = "  ┌── " + title + " " + repeat("─", Math.max(2, W - 4 - width(title))) + "┐";
-        System.out.println(BOLD + CYAN + top + RESET);
+        System.out.println(BOLD + BLUE + top + RESET);
         if (subtitle != null && !subtitle.isEmpty()) {
-            System.out.println(DIM + CYAN + "  │ " + pad(subtitle, W - 1) + "│" + RESET);
+            System.out.println(DIM + SUBTXT + "  │ " + pad(subtitle, W - 1) + "│" + RESET);
         }
-        System.out.println(BOLD + CYAN + "  └" + "─".repeat(W) + "┘" + RESET);
+        System.out.println(BLUE + "  └" + "─".repeat(W) + "┘" + RESET);
     }
 
-    /** 面包屑导航，标注当前位置；右侧显示系统名 */
+    /** 面包屑导航，标注当前位置；用细线区分隔 */
     public static void breadcrumb(String... path) {
-        StringBuilder sb = new StringBuilder("  " + DIM + "位置 " + RESET);
+        StringBuilder sb = new StringBuilder("  " + DIM + SUBTXT + "位置 " + RESET);
         for (int i = 0; i < path.length; i++) {
-            if (i > 0) sb.append(DIM).append(" › ").append(RESET);
-            sb.append(i == path.length - 1 ? BOLD + CYAN + path[i] + RESET : DIM + path[i] + RESET);
+            if (i > 0) sb.append(SURFACE).append(" › ").append(RESET);
+            sb.append(i == path.length - 1 ? BOLD + BLUE + path[i] + RESET : SUBTXT + path[i] + RESET);
         }
         System.out.println(sb);
-        System.out.println("  " + DIM + repeat("─", W + 2) + RESET);
+        System.out.println("  " + SURFACE + repeat("─", W + 2) + RESET);
     }
 
-    /** 区块小标题：── 标题 ─────────── */
+    /** 区块小标题：── 标题 ───────────（青色） */
     public static void section(String s) {
         System.out.println();
-        System.out.println("  " + BOLD + CYAN + "── " + s + " " + RESET
-                + DIM + repeat("─", Math.max(2, W - width(s) - 2)) + RESET);
+        System.out.println("  " + BOLD + TEAL + "── " + s + " " + RESET
+                + SURFACE + repeat("─", Math.max(2, W - width(s) - 2)) + RESET);
     }
 
-    /** 菜单项：键帽式编号 [n] + 名称（左对齐）+ 说明（暗色） */
+    /** 菜单项：键帽式编号 [n]（紫）+ 名称（正文）+ 说明（暗色） */
     public static void item(String key, String label, String hint) {
-        System.out.println("    " + BOLD + CYAN + "[" + key + "]" + RESET + "  " + pad(label, 22)
-                + (hint == null || hint.isEmpty() ? "" : DIM + hint + RESET));
+        System.out.println("    " + BOLD + MAUVE + "[" + key + "]" + RESET + "  "
+                + TEXT + pad(label, 22) + RESET
+                + (hint == null || hint.isEmpty() ? "" : "  " + DIM + SUBTXT + hint + RESET));
     }
 
     /** 底部状态栏：左侧可用按键，右侧状态；一行讲清"能按什么 + 现在什么状态" */
@@ -85,23 +97,23 @@ public final class Cli {
 
     public static void footer(String hint, String status) {
         System.out.println();
-        System.out.println("  " + DIM + repeat("─", W + 2) + RESET);
-        System.out.println("  " + DIM + "操作 " + RESET + (hint == null ? "" : hint)
+        System.out.println("  " + SURFACE + repeat("─", W + 2) + RESET);
+        System.out.println("  " + DIM + SURFACE + "操作 " + RESET + TEXT + (hint == null ? "" : hint) + RESET
                 + (status == null || status.isEmpty() ? ""
-                   : DIM + "  │  " + RESET + status));
+                   : "  " + SURFACE + "│" + RESET + "  " + SUBTXT + status + RESET));
         System.out.println();
     }
 
     /** 兼容旧调用（demo 模式） */
     public static void title(String s) { banner(s, null); }
 
-    public static void ok(String s)   { System.out.println(GREEN + "  " + I_OK + " " + s + RESET); }
-    public static void err(String s)  { System.out.println(RED   + "  " + I_ERR + " " + s + RESET); }
-    public static void info(String s) { System.out.println(CYAN   + "  " + I_INFO + " " + s + RESET); }
+    public static void ok(String s)   { System.out.println(GREEN  + "  " + I_OK   + " " + s + RESET); }
+    public static void err(String s)  { System.out.println(RED    + "  " + I_ERR  + " " + s + RESET); }
+    public static void info(String s) { System.out.println(BLUE   + "  " + I_INFO + " " + s + RESET); }
     public static void warn(String s) { System.out.println(YELLOW + "  " + I_WARN + " " + s + RESET); }
-    public static void line(String s) { System.out.println("      " + s); }
+    public static void line(String s) { System.out.println("      " + TEXT + s + RESET); }
 
-    /** 表格：文本左对齐、数字右对齐（含"分"后缀），表头加粗，中文按 2 列宽计算 */
+    /** 表格：文本左对齐、数字右对齐（含"分"后缀），表头加粗蓝色，中文按 2 列宽计算 */
     public static void table(String[] headers, String[][] rows) {
         int n = headers.length;
         int[] w = new int[n];
@@ -118,25 +130,25 @@ public final class Cli {
             }
         }
         // 表头
-        StringBuilder head = new StringBuilder("      ");
+        StringBuilder head = new StringBuilder("      " + BOLD + BLUE);
         for (int i = 0; i < n; i++) {
-            head.append(BOLD).append(numeric[i] ? padLeft(headers[i], w[i]) : pad(headers[i], w[i])).append(RESET);
+            head.append(numeric[i] ? padLeft(headers[i], w[i]) : pad(headers[i], w[i]));
             if (i < n - 1) head.append("   ");
         }
-        System.out.println(head);
+        System.out.println(head.append(RESET));
         int total = 0;
         for (int x : w) total += x;
         total += 3 * (n - 1);
-        System.out.println("      " + DIM + repeat("─", total) + RESET);
+        System.out.println("      " + SURFACE + repeat("─", total) + RESET);
         // 数据行
         for (String[] row : rows) {
-            StringBuilder r = new StringBuilder("      ");
+            StringBuilder r = new StringBuilder("      " + TEXT);
             for (int i = 0; i < n; i++) {
                 String v = i < row.length && row[i] != null ? row[i] : "";
                 r.append(numeric[i] ? padLeft(v, w[i]) : pad(v, w[i]));
                 if (i < n - 1) r.append("   ");
             }
-            System.out.println(r);
+            System.out.println(r.append(RESET));
         }
     }
 
@@ -146,7 +158,7 @@ public final class Cli {
     /** 等待回车继续（复用同一个 Scanner，避免缓冲区冲突；流结束直接返回） */
     public static void pause(Scanner in, String msg) {
         System.out.println();
-        System.out.print(DIM + "  " + (msg == null ? "按回车继续…" : msg) + RESET);
+        System.out.print(DIM + SUBTXT + "  " + (msg == null ? "按回车继续…" : msg) + RESET);
         System.out.flush();
         if (in.hasNextLine()) in.nextLine();
     }
