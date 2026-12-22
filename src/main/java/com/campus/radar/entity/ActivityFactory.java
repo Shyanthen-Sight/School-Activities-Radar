@@ -7,7 +7,8 @@ public class ActivityFactory {
             case "Lecture"     -> new Lecture();
             case "Competition" -> new Competition();
             case "Volunteer"   -> new Volunteer();
-            default            -> throw new IllegalArgumentException("未知活动类型：" + type);
+            case "Other"       -> new OtherActivity();
+            default            -> new OtherActivity();   // 自定义类型统一按手动估分处理
         };
     }
 }

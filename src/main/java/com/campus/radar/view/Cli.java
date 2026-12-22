@@ -174,17 +174,32 @@ public final class Cli {
     }
 
     /**
-     * 带边框的单行输入：顶边标题框 + 左侧框线引导 + 底边收口，
-     * 让用户输入区有明确边界，增强可视化。
+     * 带边框的单行输入：顶边标题框 + 输入行（左右框线）+ 底边收口。
+     * 三段边框显示宽度严格一致；先画出完整输入框，再把光标移回输入起点，
+     * 避免“输入时框线缺右边/底边、回车后又多一行空白”的显示错位。
      */
     public static String input(Scanner in, String label) {
+        int boxW = W + 2;                               // 与 banner / breadcrumb 同宽（含 2 空格缩进共 64 列）
+        int labelW = width(label);
+        int topDashes = Math.max(2, boxW - labelW - 5); // 顶边：┌─ 标签 ─…┐ 总宽 = boxW
+        int inner = boxW - 4;                           // 输入区：│ 内文 │ 总宽 = boxW
+
         System.out.println(BOLD + BLUE + "  ┌─ " + label + " "
-                + repeat("─", Math.max(2, W - width(label) - 5)) + "┐" + RESET);
-        System.out.print(BLUE + "  │ " + TEXT);
+                + repeat("─", topDashes) + "┐" + RESET);
+        // 预留输入区并画完整边框（底边在输入前就画好）
+        System.out.println(BLUE + "  │ " + TEXT + " ".repeat(inner)
+                + RESET + BLUE + " │" + RESET + TEXT);
+        System.out.println(BLUE + "  └" + "─".repeat(boxW - 2) + "┘" + RESET);
+
+        // 光标回到输入行起点（上移 2 行、右移 4 列：2 空格 + │ + 空格）
+        System.out.print("\u001B[2A\u001B[4C");
         System.out.flush();
+
         String s = readLine(in);
-        System.out.println(RESET);
-        System.out.println(BLUE + "  └" + "─".repeat(W) + "┘" + RESET);
+
+        // 回车后光标落在底边行，下移一行再继续后续输出，避免覆盖底边框
+        System.out.print(RESET + "\u001B[1B");
+        System.out.flush();
         return s;
     }
 
@@ -202,6 +217,12 @@ public final class Cli {
     /** 读命令：去空格、转小写；流结束返回 null */
     public static String cmd(Scanner in) {
         String s = readLine(in);
+        return s == null ? null : s.trim().toLowerCase();
+    }
+
+    /** 带边框的命令输入：显示“请输入…”提示框，读取后去空格、转小写 */
+    public static String promptCmd(Scanner in, String label) {
+        String s = input(in, label);
         return s == null ? null : s.trim().toLowerCase();
     }
 

@@ -36,6 +36,7 @@ public class ReminderService {
         if (rule.keyword != null && !rule.keyword.isBlank()) {
             String text = (a.getTitle() == null ? "" : a.getTitle())
                         + (a.getType() == null ? "" : a.getType())
+                        + (a.getTypeName() == null ? "" : a.getTypeName())
                         + (a.getLocation() == null ? "" : a.getLocation());
             if (!text.contains(rule.keyword)) return false;
         }

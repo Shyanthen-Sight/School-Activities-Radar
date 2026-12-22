@@ -18,6 +18,7 @@ public class SubscriptionService {
         if (keyword == null || keyword.isBlank()) return true;
         return contains(a.getTitle(), keyword)
             || contains(a.getType(), keyword)
+            || contains(a.getTypeName(), keyword)
             || contains(a.getLocation(), keyword);
     }
 

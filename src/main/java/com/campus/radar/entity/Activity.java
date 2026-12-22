@@ -12,6 +12,7 @@ public abstract class Activity {
     private String location;
     private String ruleDesc;
     private double estimatedScore;   // 数据库已算好的分；无原始计分参数时兜底
+    private int status;              // 0 待发布 / 1 已发布 / 2 已结束
 
     public abstract double calcScore();
 
@@ -20,16 +21,31 @@ public abstract class Activity {
     }
 
     /** 类别中文名：DE=德育 INT=智育 PE=体育 AE=美育 LE=劳动教育 X=X模块；未知原样返回 */
-    public String getCategoryName() {
-        if (categoryCode == null) return "";
-        switch (categoryCode.trim().toUpperCase()) {
+    public String getCategoryName() { return categoryNameOf(categoryCode); }
+
+    /** 静态类别中文名，供 DAO / 视图复用 */
+    public static String categoryNameOf(String code) {
+        if (code == null) return "";
+        switch (code.trim().toUpperCase()) {
             case "DE":  return "德育";
             case "INT": return "智育";
             case "PE":  return "体育";
             case "AE":  return "美育";
             case "LE":  return "劳动教育";
             case "X":   return "X模块";
-            default:    return categoryCode;
+            default:    return code;
+        }
+    }
+
+    /** 活动类型中文名：Lecture=讲座 Competition=竞赛 Volunteer=志愿服务；未知原样返回 */
+    public String getTypeName() {
+        if (type == null) return "";
+        switch (type.trim().toLowerCase()) {
+            case "lecture":     return "讲座";
+            case "competition": return "竞赛";
+            case "volunteer":   return "志愿服务";
+            case "other":       return "其他活动";
+            default:            return type;
         }
     }
 
@@ -51,4 +67,6 @@ public abstract class Activity {
     public void setRuleDesc(String ruleDesc) { this.ruleDesc = ruleDesc; }
     public double getEstimatedScore() { return estimatedScore; }
     public void setEstimatedScore(double estimatedScore) { this.estimatedScore = estimatedScore; }
+    public int getStatus() { return status; }
+    public void setStatus(int status) { this.status = status; }
 }

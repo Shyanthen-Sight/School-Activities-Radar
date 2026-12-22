@@ -51,18 +51,18 @@ public class UserMenu {
         }
         while (true) {
             Cli.clear();
-            Cli.banner("用户端 · 控制台", "欢迎 " + (studentBrief.isEmpty() ? username : studentBrief));
+            Cli.banner("控制台");
             Cli.breadcrumb("用户端");
-            Cli.item("1", "全部活动", "按积分排序展示 (U02)");
+            Cli.item("1", "全部活动", "按积分排序展示");
             Cli.item("2", "我的订阅", "增删关键词，即时生效");
-            Cli.item("3", "订阅匹配", "命中我的订阅关键词 (U03)");
-            Cli.item("4", "新活动提醒", "扫描并按规则提醒 (U04)");
-            Cli.item("5", "我的达标档案", "六类分明细与达标判定 (U05)");
+            Cli.item("3", "订阅匹配", "命中我的订阅关键词");
+            Cli.item("4", "新活动提醒", "扫描并按规则提醒");
+            Cli.item("5", "我的达标档案", "六类分明细与达标判定");
             Cli.item("0", "退出登录", "返回登录页");
             Cli.footer("输入编号选择", studentBrief.isEmpty() ? "当前学生 " + studentNo
                     : studentBrief + " · " + studentNo);
 
-            String c = Cli.cmd(in);
+            String c = Cli.promptCmd(in, "请选择功能（0~5）");
             if (c == null) { Cli.info("输入结束，已退出用户端"); return; }
             switch (c) {
                 case "1" -> { pageActivities(in); }
@@ -78,7 +78,7 @@ public class UserMenu {
 
     /** 全部活动：按积分排序，分页 */
     private void pageActivities(Scanner in) throws SQLException {
-        List<Activity> sorted = activityService.sortByScore(activityDao.listAll());
+        List<Activity> sorted = activityService.sortByScore(activityDao.listPublished());
         final int size = 10;
         int total = Math.max(1, (sorted.size() + size - 1) / size);
         int page = 1;
@@ -95,7 +95,7 @@ public class UserMenu {
             }
             Cli.table(new String[]{"ID", "活动标题", "类别", "积分"}, rows);
             Cli.footer("n 下一页 · p 上一页 · b 返回", "第 " + page + "/" + total + " 页 · 显示 " + (from + 1) + "-" + to + " / " + sorted.size());
-            String c = Cli.cmd(in);
+            String c = Cli.promptCmd(in, "翻页 / 返回（n/p/b）");
             if (c == null || c.equals("b") || c.isEmpty()) return;
             if (c.equals("n") && page < total) page++;
             else if (c.equals("p") && page > 1) page--;
@@ -125,12 +125,11 @@ public class UserMenu {
             Cli.item("0", "返回上一级", "回到用户端菜单");
             Cli.footer("a 新增 · d 编号 删除");
 
-            String c = Cli.cmd(in);
+            String c = Cli.promptCmd(in, "操作（a/d/0）");
             if (c == null) return;
             if (c.equals("0") || c.equals("b")) return;
             if (c.equals("a")) {
-                System.out.print("    新关键词：");
-                String kw = Cli.readLine(in);
+                String kw = Cli.input(in, "新关键词");
                 if (kw == null) return;
                 if (subscriptionService.subscribe(userId, kw)) Cli.ok("已订阅：" + kw.trim());
                 else Cli.err("订阅失败：关键词为空或已存在");
@@ -156,7 +155,7 @@ public class UserMenu {
 
     /** 订阅匹配 */
     private void showMatches(Scanner in) throws SQLException {
-        List<Activity> hit = subscriptionService.match(userId, activityDao.listAll());
+        List<Activity> hit = subscriptionService.match(userId, activityDao.listPublished());
         ScoreResult mine = scoreService.judge(studentNo);  // 当前学生的达标结果，用于算各类缺额
         Cli.clear();
         Cli.banner("订阅匹配", "命中 " + hit.size() + " 条活动");
@@ -218,7 +217,7 @@ public class UserMenu {
 
     /** 新活动提醒 */
     private void doRemind(Scanner in) throws SQLException {
-        int n = new ReminderService().scanAndRemind(userId, username, activityDao.listAll());
+        int n = new ReminderService().scanAndRemind(userId, username, activityDao.listPublished());
         Cli.clear();
         Cli.banner("新活动提醒", "扫描完成");
         Cli.breadcrumb("用户端", "新活动提醒");
