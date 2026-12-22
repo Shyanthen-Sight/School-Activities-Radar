@@ -54,7 +54,7 @@ class DbIntegrationTest {
     @Test
     void ut10_applyThenApprove() throws Exception {
         long aid = insertTestActivity("UT-讲座-通过");
-        long rid = scoreService.apply(aid, "202600010001", "DE", new BigDecimal("2.0"), "UT-10通过");
+        long rid = scoreService.apply(aid, "232154101137", "DE", new BigDecimal("2.0"), "UT-10通过");
         assertTrue(rid > 0);
         assertTrue(scoreService.audit(rid, 1, 1L, "UT-10通过"));
         // 再次审核应失败（status 已不是 0）
@@ -64,7 +64,7 @@ class DbIntegrationTest {
     @Test
     void ut11_applyThenReject() throws Exception {
         long aid = insertTestActivity("UT-讲座-驳回");
-        long rid = scoreService.apply(aid, "202600010001", "DE", new BigDecimal("2.0"), "UT-11驳回");
+        long rid = scoreService.apply(aid, "232154101137", "DE", new BigDecimal("2.0"), "UT-11驳回");
         assertTrue(scoreService.audit(rid, 2, 1L, "UT-11驳回"));
         assertFalse(scoreService.audit(rid, 2, 1L, "UT-11重复"));
     }
@@ -87,11 +87,11 @@ class DbIntegrationTest {
     @Test
     void it03_applyAuditThenJudge() throws Exception {
         long aid = insertTestActivity("UT-讲座-达标");
-        ScoreResult before = scoreService.judge("202600010001");
+        ScoreResult before = scoreService.judge("232154101137");
         BigDecimal beforeTotal = before.getTotal();
-        long rid = scoreService.apply(aid, "202600010001", "DE", new BigDecimal("2.0"), "UT-13达标");
+        long rid = scoreService.apply(aid, "232154101137", "DE", new BigDecimal("2.0"), "UT-13达标");
         scoreService.audit(rid, 1, 1L, "UT-13达标");
-        ScoreResult after = scoreService.judge("202600010001");
+        ScoreResult after = scoreService.judge("232154101137");
         assertEquals(beforeTotal.add(new BigDecimal("2.0")), after.getTotal());
     }
 }

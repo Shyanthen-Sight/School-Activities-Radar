@@ -29,10 +29,10 @@ public class UserMenu {
     }
 
     public void run(Scanner in) throws Exception {
-        // 样例用户 user_id=2（student），演示用；档案学样例学号 202600010001。
+        // 演示用户 user_id=2（student）；档案绑定本校真实学生 232154101137（夏飞，本科，合计200 达标临界）。
         // 注：user 表未存学号关联字段，真实项目应在 user 表加 student_no 后从会话取。
         long userId = 2;
-        String studentNo = "202600010001";
+        String studentNo = "232154101137";
         boolean loop = true;
         while (loop) {
             Cli.title("用户端菜单");
