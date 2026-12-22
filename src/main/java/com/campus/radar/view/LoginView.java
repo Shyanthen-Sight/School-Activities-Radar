@@ -38,9 +38,13 @@ public class LoginView {
             Cli.banner(roleChoice == 1 ? "管理员登录" : "学生登录", "请输入账号凭证");
             Cli.breadcrumb("登录", roleChoice == 1 ? "管理员" : "学生");
             if (roleChoice == 1) {
-                Cli.info("管理员账号：admin / admin123");
+                Cli.section("演示账号");
+                Cli.line("账　号：admin");
+                Cli.line("密　码：admin123");
             } else {
-                Cli.info("学号即账号，密码为学号后 6 位（例如 232154101137 / 101137）");
+                Cli.section("登录说明");
+                Cli.line("账　号：你的学号（12 位，如 232154101137）");
+                Cli.line("密　码：学号后 6 位（如 101137）");
             }
             System.out.println();
             System.out.print("    " + (roleChoice == 1 ? "用户名" : "学　号") + "：");
