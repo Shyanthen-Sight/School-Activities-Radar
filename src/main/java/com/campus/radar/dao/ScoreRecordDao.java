@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
 /** 积分流水 DAO（F06 入账 + F07 汇总，飞书 10.4 约束：只统计 status=1） */
 public class ScoreRecordDao extends BaseDao {
@@ -27,6 +29,41 @@ public class ScoreRecordDao extends BaseDao {
             }
         }
         return r;
+    }
+
+    /** 待审核流水（status=0），供管理端 M04 审核页；关联学生姓名 */
+    public List<Pending> listPending() throws SQLException {
+        List<Pending> list = new ArrayList<>();
+        String sql = "SELECT r.id, r.student_no, r.category_code, r.score, r.reason, r.activity_id, "
+                   + "a.title AS activity_title, p.name AS student_name "
+                   + "FROM score_record r LEFT JOIN student_profile p ON r.student_no = p.student_no "
+                   + "LEFT JOIN activity a ON r.activity_id = a.id "
+                   + "WHERE r.status = 0 ORDER BY r.id";
+        try (PreparedStatement ps = conn().prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Pending p = new Pending();
+                p.id = rs.getLong("id");
+                p.studentNo = rs.getString("student_no");
+                p.studentName = rs.getString("student_name");
+                p.categoryCode = rs.getString("category_code");
+                p.score = rs.getBigDecimal("score");
+                p.reason = rs.getString("reason");
+                p.activityTitle = rs.getString("activity_title");
+                list.add(p);
+            }
+        }
+        return list;
+    }
+
+    public static class Pending {
+        public long id;
+        public String studentNo;
+        public String studentName;
+        public String categoryCode;
+        public BigDecimal score;
+        public String reason;
+        public String activityTitle;
     }
 
     /** F06 第 1 步：生成待审核流水（status=0），返回流水 id */

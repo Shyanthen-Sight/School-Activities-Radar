@@ -1,8 +1,19 @@
 package com.campus.radar.view;
 
 import com.campus.radar.dao.ActivityDao;
-import com.campus.radar.dao.StudentProfileDao;
+import com.campus.radar.dao.AuditLogDao;
+import com.campus.radar.dao.ReminderRuleDao;
+import com.campus.radar.dao.ScoreRecordDao;
 import com.campus.radar.dao.ScoreRuleDao;
+import com.campus.radar.dao.StudentProfileDao;
+import com.campus.radar.dao.SubscriptionDao;
+import com.campus.radar.dao.UserDao;
+import com.campus.radar.entity.User;
+import com.campus.radar.fetch.Fetcher;
+import com.campus.radar.fetch.MockFetcher;
+import com.campus.radar.fetch.WebFetcher;
+import com.campus.radar.fetch.WiseduFetcher;
+import com.campus.radar.util.DbUtil;
 import com.campus.radar.entity.Activity;
 import com.campus.radar.entity.ActivityFactory;
 import com.campus.radar.entity.Competition;
@@ -12,10 +23,13 @@ import com.campus.radar.model.StudentProfile;
 import com.campus.radar.service.ActivityService;
 import com.campus.radar.service.ScoreResult;
 import com.campus.radar.service.ScoreRuleFactory;
+import com.campus.radar.service.ScoreService;
 import com.campus.radar.service.ScoreSummary;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -42,10 +56,15 @@ public class AdminMenu {
             Cli.item("5", "积分规则", "六类规则口径说明");
             Cli.item("6", "发布活动", "录入并发布新活动");
             Cli.item("7", "删除活动", "下架或彻底删除");
+            Cli.item("8", "积分审核", "待审核流水通过/驳回，写审核记录");
+            Cli.item("9", "订阅管理", "跨用户查看与删除订阅关键词");
+            Cli.item("10", "分类统计", "六类积分分布与达标率");
+            Cli.item("11", "用户管理", "查询用户、启停与角色调整");
+            Cli.item("12", "数据源切换", "并发采集+去重入库");
             Cli.item("0", "退出登录", "返回登录页");
             Cli.footer("输入编号选择", "管理员 · 系统控制台");
 
-            String c = Cli.promptCmd(in, "请选择功能（0~7）");
+            String c = Cli.promptCmd(in, "请选择功能（0~12）");
             if (c == null) { Cli.info("输入结束，已退出管理端"); return; }
             switch (c) {
                 case "1" -> pageActivities(activityDao.listAll(), in);
@@ -55,8 +74,13 @@ public class AdminMenu {
                 case "5" -> rulePage(in);
                 case "6" -> publishActivity(in);
                 case "7" -> deleteActivity(in);
+                case "8" -> auditPage(in);
+                case "9" -> subscriptionAdminPage(in);
+                case "10" -> categoryStatsPage(in);
+                case "11" -> userManagePage(in);
+                case "12" -> dataSourcePage(in);
                 case "0", "b" -> { Cli.clear(); Cli.ok("已退出管理端"); System.out.println(); return; }
-                default -> { Cli.err("无效选择，请输入 0~7"); Cli.pause(in); }
+                default -> { Cli.err("无效选择，请输入 0~12"); Cli.pause(in); }
             }
         }
     }
@@ -337,44 +361,395 @@ public class AdminMenu {
         Cli.pause(in);
     }
 
+    /** M04 积分审核：待审核流水通过/驳回，写 audit_log；可查看最近审核记录 */
+    private void auditPage(Scanner in) throws SQLException {
+        ScoreRecordDao recordDao = new ScoreRecordDao();
+        AuditLogDao logDao = new AuditLogDao();
+        while (true) {
+            List<ScoreRecordDao.Pending> pending = recordDao.listPending();
+            List<AuditLogDao.Row> history = logDao.recent(5);
+            Cli.clear();
+            Cli.banner("积分审核", "待审核 " + pending.size() + " 条 · 仅通过后计入达标");
+            Cli.breadcrumb("管理端", "积分审核");
+            Cli.section("待审核流水");
+            if (pending.isEmpty()) {
+                Cli.info("暂无待审核流水。学生端「报名参与活动」会生成待审核记录");
+            } else {
+                String[][] rows = new String[pending.size()][];
+                for (int i = 0; i < pending.size(); i++) {
+                    ScoreRecordDao.Pending p = pending.get(i);
+                    rows[i] = new String[]{String.valueOf(p.id),
+                            p.studentName == null ? p.studentNo : p.studentName + "(" + p.studentNo + ")",
+                            Activity.categoryNameOf(p.categoryCode),
+                            p.score.stripTrailingZeros().toPlainString() + "分",
+                            p.activityTitle == null ? "手动录入" : p.activityTitle,
+                            p.reason == null ? "—" : p.reason};
+                }
+                Cli.table(new String[]{"流水号", "学生", "类别", "积分", "来源活动", "事由"}, rows);
+            }
+            Cli.section("最近审核记录");
+            if (history.isEmpty()) {
+                Cli.info("暂无审核记录");
+            } else {
+                String[][] rows = new String[history.size()][];
+                for (int i = 0; i < history.size(); i++) {
+                    AuditLogDao.Row h = history.get(i);
+                    rows[i] = new String[]{String.valueOf(h.recordId), h.studentNo,
+                            Activity.categoryNameOf(h.categoryCode),
+                            h.score.stripTrailingZeros().toPlainString() + "分",
+                            h.action, h.comment == null ? "—" : h.comment};
+                }
+                Cli.table(new String[]{"流水号", "学号", "类别", "积分", "结果", "意见"}, rows);
+            }
+            Cli.item("1", "通过", "输入 1 加流水号，如 1 5");
+            Cli.item("2", "驳回", "输入 2 加流水号，需填驳回原因");
+            Cli.item("0", "返回上一级", "回到管理端菜单");
+            String c = Cli.promptCmd(in, "操作（通过号 / 驳回号 / 0）");
+            if (c == null || c.equals("0") || c.equals("b")) return;
+            int status;
+            String arg;
+            if (c.startsWith("1")) { status = 1; arg = c.substring(1).trim(); }
+            else if (c.startsWith("2")) { status = 2; arg = c.substring(1).trim(); }
+            else { Cli.err("无效选择"); Cli.pause(in); continue; }
+            long rid;
+            try { rid = Long.parseLong(arg); }
+            catch (NumberFormatException e) { Cli.err("请输入流水号，如 1 5"); Cli.pause(in); continue; }
+            boolean exists = false;
+            for (ScoreRecordDao.Pending p : pending) if (p.id == rid) { exists = true; break; }
+            if (!exists) { Cli.err("未找到待审核流水 " + rid); Cli.pause(in); continue; }
+            String comment;
+            if (status == 2) {
+                comment = Cli.input(in, "驳回原因");
+                if (comment == null) return;
+                if (comment.trim().isEmpty()) { Cli.err("驳回必须填写原因"); Cli.pause(in); continue; }
+                comment = comment.trim();
+            } else {
+                comment = Cli.input(in, "审核意见（直接回车默认通过）");
+                if (comment == null) return;
+                if (comment.trim().isEmpty()) comment = "审核通过";
+            }
+            try {
+                boolean ok = new ScoreService().audit(rid, status, 1L, comment);
+                DbUtil.setAccount("radar_admin");
+                if (ok) Cli.ok("流水 " + rid + " 已" + (status == 1 ? "通过" : "驳回") + "，审核记录已写入");
+                else Cli.err("审核失败：流水状态已变更或不存在");
+            } catch (SQLException e) {
+                Cli.err("审核失败：" + (e.getMessage() == null ? "数据库错误" : e.getMessage()));
+            }
+            Cli.pause(in);
+        }
+    }
+
+    /** M02 订阅管理：跨用户列出订阅并删除 */
+    private void subscriptionAdminPage(Scanner in) throws SQLException {
+        SubscriptionDao dao = new SubscriptionDao();
+        while (true) {
+            List<SubscriptionDao.Row> rows = dao.listAllWithUser();
+            Cli.clear();
+            Cli.banner("订阅管理", "共 " + rows.size() + " 条订阅关键词");
+            Cli.breadcrumb("管理端", "订阅管理");
+            if (rows.isEmpty()) {
+                Cli.info("暂无订阅数据");
+            } else {
+                String[][] data = new String[rows.size()][];
+                for (int i = 0; i < rows.size(); i++) {
+                    SubscriptionDao.Row r = rows.get(i);
+                    data[i] = new String[]{String.valueOf(r.id), r.username, r.keyword,
+                            r.time == null ? "—" : r.time.toLocalDateTime()
+                                    .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))};
+                }
+                Cli.table(new String[]{"编号", "学号", "关键词", "订阅时间"}, data);
+            }
+            Cli.item("d", "删除订阅", "输入 d 加编号，如 d 1");
+            Cli.item("0", "返回上一级", "回到管理端菜单");
+            String c = Cli.promptCmd(in, "操作（d/0）");
+            if (c == null || c.equals("0") || c.equals("b")) return;
+            if (c.startsWith("d")) {
+                long id;
+                try { id = Long.parseLong(c.substring(1).trim()); }
+                catch (NumberFormatException e) { Cli.err("请输入编号，如 d 1"); Cli.pause(in); continue; }
+                boolean exists = false;
+                for (SubscriptionDao.Row r : rows) if (r.id == id) { exists = true; break; }
+                if (!exists) { Cli.err("未找到编号 " + id); Cli.pause(in); continue; }
+                int n = dao.deleteById(id);
+                if (n > 0) Cli.ok("已删除订阅 " + id); else Cli.err("删除失败");
+                Cli.pause(in);
+            } else {
+                Cli.err("无效选择"); Cli.pause(in);
+            }
+        }
+    }
+
+    /** M06 分类统计：六类积分分布、达标率（按学生类型分组） */
+    private void categoryStatsPage(Scanner in) throws SQLException {
+        Cli.clear();
+        Cli.banner("分类统计", "六类积分分布 · 达标率按真实规则判定");
+        Cli.breadcrumb("管理端", "分类统计");
+        String sql = "SELECT student_type, COUNT(*) n, "
+                   + "AVG(de_score) de, AVG(int_score) int_, AVG(pe_score) pe, "
+                   + "AVG(ae_score) ae, AVG(le_score) le, AVG(x_score) x "
+                   + "FROM student_profile GROUP BY student_type ORDER BY FIELD(student_type,'本科','专升本','研究生')";
+        try (PreparedStatement ps = DbUtil.getConnection().prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            String[][] rows = new String[3][];
+            int i = 0;
+            while (rs.next() && i < 3) {
+                rows[i++] = new String[]{rs.getString("student_type"), String.valueOf(rs.getInt("n")),
+                        fmt(rs.getBigDecimal("de")), fmt(rs.getBigDecimal("int_")),
+                        fmt(rs.getBigDecimal("pe")), fmt(rs.getBigDecimal("ae")),
+                        fmt(rs.getBigDecimal("le")), fmt(rs.getBigDecimal("x"))};
+            }
+            Cli.section("各身份六类平均分（画像快照）");
+            Cli.table(new String[]{"身份", "人数", "德育", "智育", "体育", "美育", "劳育", "X模块"}, rows);
+        }
+
+        // 达标率：从 score_record(status=1) 汇总，逐学生判定（复用策略类）
+        String typeSql = "SELECT student_no, student_type FROM student_profile";
+        int[] judged = {0, 0}, passed = {0, 0}; // [本科, 专升本]
+        try (PreparedStatement ps = DbUtil.getConnection().prepareStatement(typeSql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String type = rs.getString("student_type");
+                int k = "本科".equals(type) ? 0 : "专升本".equals(type) ? 1 : -1;
+                if (k < 0) continue;
+                ScoreResult r = new ScoreService().judge(rs.getString("student_no"));
+                if (r.isJudged()) { judged[k]++; if (r.isPassed()) passed[k]++; }
+            }
+        }
+        Cli.section("达标率（按积分流水 status=1 判定）");
+        String[][] rate = new String[2][];
+        rate[0] = new String[]{"本科", String.valueOf(judged[0]), String.valueOf(passed[0]),
+                judged[0] == 0 ? "—" : String.format("%.1f%%", passed[0] * 100.0 / judged[0])};
+        rate[1] = new String[]{"专升本", String.valueOf(judged[1]), String.valueOf(passed[1]),
+                judged[1] == 0 ? "—" : String.format("%.1f%%", passed[1] * 100.0 / judged[1])};
+        Cli.table(new String[]{"身份", "参与判定", "达标人数", "达标率"}, rate);
+        Cli.info("研究生只统计不判定；达标判定以审核通过的积分流水为准");
+        Cli.pause(in);
+    }
+
+    /** M07 用户管理：分页查询用户、启停、角色调整 */
+    private void userManagePage(Scanner in) throws SQLException {
+        UserDao dao = new UserDao();
+        final int size = 10;
+        int page = 1;
+        String keyword = "";
+        Integer statusFilter = null;
+        while (true) {
+            int totalRecords = dao.count(keyword, statusFilter);
+            int total = Math.max(1, (totalRecords + size - 1) / size);
+            if (page > total) page = total;
+            List<User> users = dao.listPage(keyword, statusFilter, size, (page - 1) * size);
+            Cli.clear();
+            Cli.banner("用户管理", "共 " + totalRecords + " 人 · 第 " + page + "/" + total + " 页");
+            Cli.breadcrumb("管理端", "用户管理");
+            String[][] rows = new String[users.size()][];
+            for (int i = 0; i < users.size(); i++) {
+                User u = users.get(i);
+                rows[i] = new String[]{String.valueOf(u.getId()), u.getUsername(), u.getRole(),
+                        u.getDbAccount(), u.getStatus() == 1 ? "启用" : "停用"};
+            }
+            Cli.table(new String[]{"编号", "用户名(学号)", "角色", "数据库账号", "状态"}, rows);
+            Cli.item("q", "搜索学号", "输入学号片段筛选，回车清空");
+            Cli.item("e", "启用/停用", "输入 e 加编号，如 e 3");
+            Cli.item("r", "切换角色", "输入 r 加编号，如 r 3");
+            Cli.item("n", "下一页", "p 上一页");
+            Cli.item("0", "返回上一级", "回到管理端菜单");
+            String c = Cli.promptCmd(in, "操作（搜索/启停/角色/翻页/0）");
+            if (c == null || c.equals("0") || c.equals("b")) return;
+            if (c.equals("q")) {
+                String kw = Cli.input(in, "学号片段（直接回车清空）");
+                if (kw == null) return;
+                keyword = kw.trim(); page = 1;
+            } else if (c.equals("n") && page < total) page++;
+            else if (c.equals("p") && page > 1) page--;
+            else if (c.equals("n") || c.equals("p")) Cli.info(c.equals("n") ? "已是最后一页" : "已是第一页");
+            else if (c.startsWith("e") || c.startsWith("r")) {
+                long id;
+                try { id = Long.parseLong(c.substring(1).trim()); }
+                catch (NumberFormatException ex) { Cli.err("请输入编号，如 e 3"); Cli.pause(in); continue; }
+                User target = null;
+                for (User u : users) if (u.getId() == id) { target = u; break; }
+                if (target == null) { Cli.err("当前页未找到编号 " + id); Cli.pause(in); continue; }
+                if (id == 1L) { Cli.err("不能修改管理员自身"); Cli.pause(in); continue; }
+                if (c.charAt(0) == 'e') {
+                    int n = dao.setStatus(id, target.getStatus() == 1 ? 0 : 1);
+                    if (n > 0) Cli.ok("用户 " + target.getUsername() + " 已" + (target.getStatus() == 1 ? "停用" : "启用"));
+                    else Cli.err("操作失败");
+                } else {
+                    String newRole = "ADMIN".equals(target.getRole()) ? "USER" : "ADMIN";
+                    String db = "ADMIN".equals(newRole) ? "radar_admin" : "radar_reader";
+                    int n = dao.setRole(id, newRole, db);
+                    if (n > 0) Cli.ok("用户 " + target.getUsername() + " 角色已切换为 " + newRole + "（" + db + "）");
+                    else Cli.err("操作失败");
+                }
+                Cli.pause(in);
+            } else {
+                Cli.err("无效选择"); Cli.pause(in);
+            }
+        }
+    }
+
+    /** M08 数据源切换：选择 Fetcher 并发采集 + 去重入库，展示结果 */
+    private void dataSourcePage(Scanner in) throws SQLException {
+        List<Fetcher> fetchers = List.of(new MockFetcher(), new WebFetcher(), new WiseduFetcher());
+        while (true) {
+            Cli.clear();
+            Cli.banner("数据源切换", "选择数据源执行并发采集 + 去重入库");
+            Cli.breadcrumb("管理端", "数据源切换");
+            Cli.info("当前活动总数：" + activityDao.listAll().size());
+            Cli.section("可用数据源");
+            for (int i = 0; i < fetchers.size(); i++) {
+                Cli.item(String.valueOf(i + 1), fetchers.get(i).name(), "采集该来源活动");
+            }
+            Cli.item("0", "返回上一级", "回到管理端菜单");
+            String c = Cli.promptCmd(in, "选择数据源（1/2/3/0）");
+            if (c == null || c.equals("0") || c.equals("b")) return;
+            int idx;
+            try { idx = Integer.parseInt(c) - 1; } catch (NumberFormatException e) { idx = -1; }
+            if (idx < 0 || idx >= fetchers.size()) { Cli.err("无效选择"); Cli.pause(in); continue; }
+            Fetcher f = fetchers.get(idx);
+            Cli.info("正在从「" + f.name() + "」采集…");
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+            java.util.concurrent.Future<java.util.List<Activity>> fu = pool.submit(f::fetch);
+            java.util.List<Activity> collected;
+            try { collected = fu.get(); }
+            catch (Exception e) { collected = java.util.List.of(); Cli.err("采集异常：" + e.getMessage()); }
+            finally { pool.shutdown(); }
+            int added = activityService.dedupAndSave(collected);
+            DbUtil.setAccount("radar_admin");
+            Cli.clear();
+            Cli.banner("采集结果", "数据源 " + f.name());
+            Cli.breadcrumb("管理端", "数据源切换", "结果");
+            Cli.keyValue(new String[][]{
+                    {"数据源", f.name()},
+                    {"采集到", collected.size() + " 条"},
+                    {"实际新增", added + " 条（按标题+时间去重）"},
+                    {"当前总数", String.valueOf(activityDao.listAll().size())}
+            }, true);
+            Cli.pause(in);
+        }
+    }
+
     /** 积分规则页：真实 score_rule 配置 + 三套身份门槛 + 换算口径 */
     private void rulePage(Scanner in) throws SQLException {
-        List<ScoreRuleDao.Rule> rules = new ScoreRuleDao().listAll();
-        Cli.clear();
-        Cli.banner("积分规则", "20 积分 = 1 学分 · 判定以通过流水为准 · 共 " + rules.size() + " 条规则");
-        Cli.breadcrumb("管理端", "积分规则");
+        ScoreRuleDao dao = new ScoreRuleDao();
+        String[] catCodes = {"DE", "INT", "PE", "AE", "LE", "X"};
+        String[] catNames = {"德育", "智育", "体育", "美育", "劳育", "X模块"};
+        String[] calcTypes = {"BY_HOURS", "BY_AWARD", "BY_SERVICE"};
+        while (true) {
+            List<ScoreRuleDao.Rule> rules = dao.listAll();
+            Cli.clear();
+            Cli.banner("积分规则", "20 积分 = 1 学分 · 判定以通过流水为准 · 共 " + rules.size() + " 条规则");
+            Cli.breadcrumb("管理端", "积分规则");
 
-        Cli.section("一、计分规则（来自积分规则表）");
-        String[][] rows = new String[rules.size()][];
-        for (int i = 0; i < rules.size(); i++) {
-            ScoreRuleDao.Rule r = rules.get(i);
-            rows[i] = new String[]{
-                    Activity.categoryNameOf(r.categoryCode),
-                    r.ruleName,
-                    calcTypeName(r.calcType),
-                    fmt(r.minScore),
-                    fmt(r.maxScore),
-                    r.threshold == null ? "—" : fmt(r.threshold),
-                    r.enabled ? "启用" : "停用"
-            };
+            Cli.section("一、计分规则（来自积分规则表）");
+            String[][] rows = new String[rules.size()][];
+            for (int i = 0; i < rules.size(); i++) {
+                ScoreRuleDao.Rule r = rules.get(i);
+                rows[i] = new String[]{
+                        String.valueOf(i + 1),
+                        Activity.categoryNameOf(r.categoryCode),
+                        r.ruleName,
+                        calcTypeName(r.calcType),
+                        fmt(r.minScore),
+                        fmt(r.maxScore),
+                        r.threshold == null ? "—" : fmt(r.threshold),
+                        r.enabled ? "启用" : "停用"
+                };
+            }
+            Cli.table(new String[]{"编号", "类别", "规则名称", "计分方式", "单次下限", "单次上限", "参考门槛", "状态"}, rows);
+
+            Cli.section("二、达标门槛（策略类硬编码，数据库门槛仅参考）");
+            Cli.table(new String[]{"身份", "分类门槛", "合计门槛"}, new String[][]{
+                    {"本科", "德育≥40，智育/体育/美育/劳育各≥20", "≥200"},
+                    {"专升本", "德育/美育/劳育各≥20", "≥100"},
+                    {"研究生", "无", "只统计，不判定"}
+            });
+
+            Cli.section("三、换算与判定口径");
+            Cli.keyValue(new String[][]{
+                    {"积分换算", "20 积分 = 1 学分"},
+                    {"流水口径", "仅统计积分流水表中审核通过的记录"},
+                    {"缺口示例", "德育 16/40、体育 14/20、合计 120/200"},
+                    {"必修/选修", "口径说明，不落字段；判定只按六类门槛与合计"}
+            });
+
+            Cli.item("a", "新增规则", "按引导录入计分规则");
+            Cli.item("m", "修改规则", "输入 m 加编号，如 m 1");
+            Cli.item("t", "启停规则", "输入 t 加编号，如 t 1");
+            Cli.item("d", "删除规则", "输入 d 加编号，如 d 1");
+            Cli.item("0", "返回上一级", "回到管理端菜单");
+            String c = Cli.promptCmd(in, "操作（a/m/t/d/0）");
+            if (c == null || c.equals("0") || c.equals("b")) return;
+            if (c.equals("a")) {
+                ScoreRuleDao.Rule r = readRuleForm(in, null, catCodes, calcTypes);
+                if (r == null) continue;
+                int n = dao.insert(r);
+                if (n > 0) Cli.ok("已新增规则：" + r.ruleName); else Cli.err("新增失败，规则名可能重复");
+                Cli.pause(in);
+            } else if (c.startsWith("m") || c.startsWith("t") || c.startsWith("d")) {
+                String arg = c.substring(1).trim();
+                int idx = -1;
+                try { idx = Integer.parseInt(arg) - 1; } catch (NumberFormatException ignored) { }
+                if (idx < 0 || idx >= rules.size()) {
+                    Cli.err("无效编号，请输入 " + c.charAt(0) + " 加列表编号"); Cli.pause(in); continue;
+                }
+                ScoreRuleDao.Rule old = rules.get(idx);
+                char op = c.charAt(0);
+                if (op == 't') {
+                    int n = dao.toggle(old.ruleName);
+                    if (n > 0) Cli.ok("规则「" + old.ruleName + "」已" + (old.enabled ? "停用" : "启用"));
+                    else Cli.err("操作失败");
+                } else if (op == 'd') {
+                    int n = dao.delete(old.ruleName);
+                    if (n > 0) Cli.ok("已删除规则：" + old.ruleName); else Cli.err("删除失败");
+                } else {
+                    ScoreRuleDao.Rule r = readRuleForm(in, old, catCodes, calcTypes);
+                    if (r == null) continue;
+                    int n = dao.update(r);
+                    if (n > 0) Cli.ok("已修改规则：" + r.ruleName); else Cli.err("修改失败");
+                }
+                Cli.pause(in);
+            } else {
+                Cli.err("无效选择"); Cli.pause(in);
+            }
         }
-        Cli.table(new String[]{"类别", "规则名称", "计分方式", "单次下限", "单次上限", "参考门槛", "状态"}, rows);
+    }
 
-        Cli.section("二、达标门槛（策略类硬编码，数据库门槛仅参考）");
-        Cli.table(new String[]{"身份", "分类门槛", "合计门槛"}, new String[][]{
-                {"本科", "德育≥40，智育/体育/美育/劳育各≥20", "≥200"},
-                {"专升本", "德育/美育/劳育各≥20", "≥100"},
-                {"研究生", "无", "只统计，不判定"}
-        });
+    /** 读取规则表单；old 非空时作为修改前值回填 */
+    private ScoreRuleDao.Rule readRuleForm(Scanner in, ScoreRuleDao.Rule old,
+                                           String[] catCodes, String[] calcTypes) {
+        ScoreRuleDao.Rule r = new ScoreRuleDao.Rule();
+        String name = Cli.input(in, "规则名称" + (old == null ? "" : "（回车保留 " + old.ruleName + "）"));
+        if (name == null) return null;
+        r.ruleName = name.trim().isEmpty() && old != null ? old.ruleName : name.trim();
+        if (r.ruleName.isEmpty()) { Cli.err("规则名称不能为空"); Cli.pause(in); return null; }
 
-        Cli.section("三、换算与判定口径");
-        Cli.keyValue(new String[][]{
-                {"积分换算", "20 积分 = 1 学分"},
-                {"流水口径", "仅统计积分流水表中审核通过的记录"},
-                {"缺口示例", "德育 16/40、体育 14/20、合计 120/200"},
-                {"必修/选修", "口径说明，不落字段；判定只按六类门槛与合计"}
-        });
-        Cli.pause(in);
+        String catChoice = Cli.promptCmd(in, "适用类别（1德育/2智育/3体育/4美育/5劳育/6拓展）");
+        if (catChoice == null) return null;
+        int ci;
+        try { ci = Integer.parseInt(catChoice) - 1; } catch (NumberFormatException e) { ci = -1; }
+        if (ci < 0 || ci >= catCodes.length) { Cli.err("无效类别"); Cli.pause(in); return null; }
+        r.categoryCode = catCodes[ci];
+
+        String calcChoice = Cli.promptCmd(in, "计分方式（1按时长/2按奖项/3按服务参与）");
+        if (calcChoice == null) return null;
+        int ki;
+        try { ki = Integer.parseInt(calcChoice) - 1; } catch (NumberFormatException e) { ki = -1; }
+        if (ki < 0 || ki >= calcTypes.length) { Cli.err("无效计分方式"); Cli.pause(in); return null; }
+        r.calcType = calcTypes[ki];
+
+        String minTxt = Cli.input(in, "单次下限");
+        String maxTxt = Cli.input(in, "单次上限");
+        String thTxt = Cli.input(in, "参考门槛（可留空）");
+        if (minTxt == null || maxTxt == null || thTxt == null) return null;
+        try {
+            r.minScore = new BigDecimal(minTxt.trim());
+            r.maxScore = new BigDecimal(maxTxt.trim());
+            r.threshold = thTxt.trim().isEmpty() ? null : new BigDecimal(thTxt.trim());
+        } catch (NumberFormatException e) { Cli.err("分值必须是数字"); Cli.pause(in); return null; }
+        r.enabled = old == null || old.enabled;
+        return r;
     }
 
     /** 计分方式中文名 */

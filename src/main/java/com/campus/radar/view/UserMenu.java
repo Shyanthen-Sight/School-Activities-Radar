@@ -2,7 +2,9 @@ package com.campus.radar.view;
 
 import com.campus.radar.auth.Role;
 import com.campus.radar.dao.ActivityDao;
+import com.campus.radar.dao.ReminderRuleDao;
 import com.campus.radar.dao.StudentProfileDao;
+import com.campus.radar.util.DbUtil;
 import com.campus.radar.entity.Activity;
 import com.campus.radar.model.StudentProfile;
 import com.campus.radar.service.ActivityService;
@@ -24,6 +26,7 @@ public class UserMenu {
     // 登录态：userId 用于订阅/提醒，studentNo 用于档案/流水——均来自认证结果，实现数据隔离。
     private final long userId;
     private final String studentNo;
+    private final String dbAccount;
     // 当前学生的完整档案摘要（姓名/年级/专业/班级），进入菜单时查询一次
     private String studentBrief = "";
 
@@ -32,11 +35,12 @@ public class UserMenu {
     private final SubscriptionService subscriptionService = new SubscriptionService();
     private final ScoreService scoreService = new ScoreService();
 
-    public UserMenu(Role role, String username, long userId, String studentNo) {
+    public UserMenu(Role role, String username, long userId, String studentNo, String dbAccount) {
         this.role = role;
         this.username = username;
         this.userId = userId;
         this.studentNo = studentNo;
+        this.dbAccount = dbAccount;
     }
 
     public void run(Scanner in) throws Exception {
@@ -58,11 +62,13 @@ public class UserMenu {
             Cli.item("3", "订阅匹配", "命中我的订阅关键词");
             Cli.item("4", "新活动提醒", "扫描并按规则提醒");
             Cli.item("5", "我的达标档案", "六类分明细与达标判定");
+            Cli.item("6", "报名参与活动", "报名后生成待审核积分流水");
+            Cli.item("7", "提醒规则设置", "类别/最低分/关键词自助增删");
             Cli.item("0", "退出登录", "返回登录页");
             Cli.footer("输入编号选择", studentBrief.isEmpty() ? "当前学生 " + studentNo
                     : studentBrief + " · " + studentNo);
 
-            String c = Cli.promptCmd(in, "请选择功能（0~5）");
+            String c = Cli.promptCmd(in, "请选择功能（0~7）");
             if (c == null) { Cli.info("输入结束，已退出用户端"); return; }
             switch (c) {
                 case "1" -> { pageActivities(in); }
@@ -70,8 +76,10 @@ public class UserMenu {
                 case "3" -> { showMatches(in); }
                 case "4" -> { doRemind(in); }
                 case "5" -> { showProfile(in); }
-                case "0", "b", "6" -> { Cli.clear(); Cli.ok("已退出用户端"); System.out.println(); return; }
-                default -> { Cli.err("无效选择，请输入 0~5"); Cli.pause(in); }
+                case "6" -> { joinActivity(in); }
+                case "7" -> { manageReminderRules(in); }
+                case "0", "b" -> { Cli.clear(); Cli.ok("已退出用户端"); System.out.println(); return; }
+                default -> { Cli.err("无效选择，请输入 0~7"); Cli.pause(in); }
             }
         }
     }
@@ -223,6 +231,128 @@ public class UserMenu {
         Cli.breadcrumb("用户端", "新活动提醒");
         Cli.ok("本次提醒 " + n + " 条");
         Cli.pause(in);
+    }
+
+    /** F06 报名参与活动：选活动 → 生成待审核流水（status=0），进入管理员 M04 审核队列 */
+    private void joinActivity(Scanner in) throws SQLException {
+        List<Activity> list = activityDao.listPublished();
+        Cli.clear();
+        Cli.banner("报名参与活动", "共 " + list.size() + " 条已发布活动 · 报名后生成待审核流水");
+        Cli.breadcrumb("用户端", "报名参与活动");
+        if (list.isEmpty()) { Cli.info("暂无可报名活动"); Cli.pause(in); return; }
+        String[][] rows = new String[list.size()][];
+        for (int i = 0; i < list.size(); i++) {
+            Activity a = list.get(i);
+            rows[i] = new String[]{String.valueOf(a.getId()), a.getTitle(),
+                    a.getCategoryName(), a.getEstimatedScore() + "分", a.getTypeName()};
+        }
+        Cli.table(new String[]{"编号", "活动标题", "类别", "估值", "类型"}, rows);
+
+        String raw = Cli.input(in, "活动编号（b 返回）");
+        if (raw == null) return;
+        raw = raw.trim();
+        if (raw.equalsIgnoreCase("b") || raw.isEmpty()) return;
+        long aid;
+        try { aid = Long.parseLong(raw); }
+        catch (NumberFormatException e) { Cli.err("编号必须是数字"); Cli.pause(in); return; }
+        Activity target = null;
+        for (Activity a : list) if (a.getId() == aid) { target = a; break; }
+        if (target == null) { Cli.err("未找到编号 " + aid + " 的活动"); Cli.pause(in); return; }
+
+        String scoreTxt = Cli.input(in, "本次可获积分（如 " + target.getEstimatedScore() + "）");
+        if (scoreTxt == null) return;
+        BigDecimal score;
+        try { score = new BigDecimal(scoreTxt.trim()); }
+        catch (NumberFormatException e) { Cli.err("积分必须是数字"); Cli.pause(in); return; }
+        if (score.compareTo(BigDecimal.ZERO) <= 0) { Cli.err("积分必须大于 0"); Cli.pause(in); return; }
+        String reason = Cli.input(in, "得分事由（如：全程参加）");
+        if (reason == null) return;
+
+        long rid = scoreService.apply(aid, studentNo, target.getCategoryCode(), score, reason.trim());
+        DbUtil.setAccount(dbAccount);   // 恢复学生账号，避免权限串用
+        Cli.clear();
+        Cli.banner("报名成功");
+        Cli.breadcrumb("用户端", "报名参与活动", "结果");
+        Cli.keyValue(new String[][]{
+                {"活动", target.getTitle()},
+                {"类别", target.getCategoryName()},
+                {"积分", score.stripTrailingZeros().toPlainString() + "分"},
+                {"流水编号", String.valueOf(rid)},
+                {"当前状态", "待管理员审核"}
+        }, true);
+        Cli.info("审核通过后才会计入你的达标积分");
+        Cli.pause(in);
+    }
+
+    /** U04 提醒规则自助配置：类别 + 最低分值 + 关键词三层过滤，支持增删启停 */
+    private void manageReminderRules(Scanner in) throws SQLException {
+        ReminderRuleDao dao = new ReminderRuleDao();
+        String[] catCodes = {"DE", "INT", "PE", "AE", "LE", "X"};
+        String[] catNames = {"德育", "智育", "体育", "美育", "劳育", "X模块"};
+        while (true) {
+            List<ReminderRuleDao.Rule> rules = dao.listAll(userId);
+            Cli.clear();
+            Cli.banner("提醒规则设置", "共 " + rules.size() + " 条 · 类别/最低分/关键词三层过滤");
+            Cli.breadcrumb("用户端", "提醒规则设置");
+            if (rules.isEmpty()) {
+                Cli.info("尚无提醒规则，按 a 新增一条");
+            } else {
+                String[][] rows = new String[rules.size()][];
+                for (int i = 0; i < rules.size(); i++) {
+                    ReminderRuleDao.Rule r = rules.get(i);
+                    String cat = "全部";
+                    for (int j = 0; j < catCodes.length; j++)
+                        if (catCodes[j].equals(r.categoryCode)) cat = catNames[j];
+                    rows[i] = new String[]{String.valueOf(i + 1), String.valueOf(r.id), cat,
+                            r.minScore == null ? "不限" : r.minScore.stripTrailingZeros().toPlainString() + "分",
+                            r.keyword == null || r.keyword.isEmpty() ? "不限" : r.keyword,
+                            r.enabled ? "启用" : "停用"};
+                }
+                Cli.table(new String[]{"编号", "规则号", "类别", "最低分", "关键词", "状态"}, rows);
+            }
+            Cli.item("a", "新增规则", "按引导录入类别/最低分/关键词");
+            Cli.item("d", "删除规则", "输入 d 加编号，如 d 1");
+            Cli.item("t", "启停规则", "输入 t 加编号，如 t 1");
+            Cli.item("0", "返回上一级", "回到用户端菜单");
+            String c = Cli.promptCmd(in, "操作（a/d/t/0）");
+            if (c == null || c.equals("0") || c.equals("b")) return;
+            if (c.equals("a")) {
+                String catChoice = Cli.promptCmd(in, "关注类别（0全部/1德育/2智育/3体育/4美育/5劳育/6拓展）");
+                if (catChoice == null) return;
+                int ci;
+                try { ci = Integer.parseInt(catChoice); } catch (NumberFormatException e) { ci = -1; }
+                if (ci < 0 || ci > 6) { Cli.err("无效类别"); Cli.pause(in); continue; }
+                String cat = ci == 0 ? null : catCodes[ci - 1];
+                String minTxt = Cli.input(in, "最低分值（直接回车不限）");
+                if (minTxt == null) return;
+                BigDecimal min = null;
+                if (!minTxt.trim().isEmpty()) {
+                    try { min = new BigDecimal(minTxt.trim()); }
+                    catch (NumberFormatException e) { Cli.err("分值必须是数字"); Cli.pause(in); continue; }
+                }
+                String kw = Cli.input(in, "附加关键词（直接回车不限）");
+                if (kw == null) return;
+                dao.add(userId, cat, min, kw.trim().isEmpty() ? null : kw.trim());
+                Cli.ok("已新增提醒规则");
+                Cli.pause(in);
+            } else if (c.startsWith("d") || c.startsWith("t")) {
+                String arg = c.substring(1).trim();
+                int idx = -1;
+                try { idx = Integer.parseInt(arg) - 1; } catch (NumberFormatException ignored) { }
+                if (idx < 0 || idx >= rules.size()) {
+                    Cli.err("无效编号，请输入 " + c.charAt(0) + " 加列表编号，如 " + c.charAt(0) + " 1");
+                } else {
+                    ReminderRuleDao.Rule r = rules.get(idx);
+                    int n = c.charAt(0) == 'd' ? dao.delete(userId, r.id) : dao.toggle(userId, r.id);
+                    if (n > 0) Cli.ok(c.charAt(0) == 'd' ? "已删除规则 " + r.id : "已切换规则 " + r.id + " 状态");
+                    else Cli.err("操作失败");
+                }
+                Cli.pause(in);
+            } else {
+                Cli.err("无效选择");
+                Cli.pause(in);
+            }
+        }
     }
 
     /** 展示真实学生档案：六类分 + 合计 + 达标结论 */

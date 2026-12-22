@@ -67,7 +67,7 @@ public class LoginView {
             if (result.getRole() == Role.ADMIN) {
                 new AdminMenu().run(in);
             } else {
-                new UserMenu(result.getRole(), user.trim(), result.getUserId(), result.getStudentNo()).run(in);
+                new UserMenu(result.getRole(), user.trim(), result.getUserId(), result.getStudentNo(), result.getDbAccount()).run(in);
             }
             // 菜单里选 0/b 退出登录后回到登录页，而不是结束整个程序；恢复只读账号避免权限串用
             DbUtil.setAccount("radar_reader");

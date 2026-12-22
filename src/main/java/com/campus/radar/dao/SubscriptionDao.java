@@ -52,4 +52,39 @@ public class SubscriptionDao extends BaseDao {
             return ps.executeUpdate();
         }
     }
+
+    /** 管理端 M02：跨用户列出订阅，带学号（用户名） */
+    public List<Row> listAllWithUser() throws SQLException {
+        List<Row> list = new ArrayList<>();
+        String sql = "SELECT s.id, s.user_id, s.keyword, s.create_time, u.username "
+                   + "FROM subscription s JOIN user u ON s.user_id = u.id ORDER BY s.id";
+        try (PreparedStatement ps = conn().prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Row row = new Row();
+                row.id = rs.getLong("id");
+                row.userId = rs.getLong("user_id");
+                row.username = rs.getString("username");
+                row.keyword = rs.getString("keyword");
+                row.time = rs.getTimestamp("create_time");
+                list.add(row);
+            }
+        }
+        return list;
+    }
+
+    /** 管理端按订阅 id 删除 */
+    public int deleteById(long id) throws SQLException {
+        String sql = "DELETE FROM subscription WHERE id = ?";
+        try (PreparedStatement ps = conn().prepareStatement(sql)) {
+            ps.setLong(1, id);
+            return ps.executeUpdate();
+        }
+    }
+
+    public static class Row {
+        public long id, userId;
+        public String username, keyword;
+        public java.sql.Timestamp time;
+    }
 }
