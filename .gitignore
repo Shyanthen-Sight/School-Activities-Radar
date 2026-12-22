@@ -1,0 +1,11 @@
+target/
+.idea/
+*.class
+*.log
+
+# 本地数据库配置含真实密码，不提交；示例文件单独保留
+config.properties
+!config.properties.example
+
+# maven-shade-plugin 生成的副产物，不需要提交
+dependency-reduced-pom.xml
