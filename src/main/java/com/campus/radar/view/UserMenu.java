@@ -111,6 +111,7 @@ public class UserMenu {
     /** 订阅匹配 */
     private void showMatches(Scanner in) throws SQLException {
         List<Activity> hit = subscriptionService.match(userId, activityDao.listAll());
+        ScoreResult mine = scoreService.judge(studentNo);  // 当前学生的达标结果，用于算各类缺额
         Cli.clear();
         Cli.banner("订阅匹配", "命中 " + hit.size() + " 条活动");
         Cli.breadcrumb("用户端", "活动中心", "订阅匹配");
@@ -120,11 +121,53 @@ public class UserMenu {
             String[][] rows = new String[hit.size()][];
             for (int i = 0; i < hit.size(); i++) {
                 Activity a = hit.get(i);
-                rows[i] = new String[]{String.valueOf(a.getId()), a.getTitle(), a.getEstimatedScore() + "分"};
+                rows[i] = new String[]{String.valueOf(a.getId()), a.getTitle(),
+                        a.getCategoryName() + "分", a.getEstimatedScore() + "分", myLack(mine, a.getCategoryCode())};
             }
-            Cli.table(new String[]{"ID", "活动标题", "积分"}, rows);
+            Cli.table(new String[]{"ID", "活动标题", "加分类型", "活动积分", "我的缺额"}, rows);
         }
         Cli.pause(in);
+    }
+
+    /** 当前学生在某个活动类别上的缺额：达标线 - 已获得；无门槛/研究生不判定显示 — */
+    private String myLack(ScoreResult r, String categoryCode) {
+        if (r == null || !r.isJudged()) return "—";
+        String name = thresholdName(categoryCode);
+        if (name == null) return "—";
+        BigDecimal need = r.getThresholds().get(name);
+        if (need == null) return "—";                       // 如 X模块无达标线
+        BigDecimal got = scoreOf(r.getSummary(), categoryCode);
+        BigDecimal lack = need.subtract(got);
+        return lack.compareTo(BigDecimal.ZERO) > 0
+                ? lack.setScale(1, java.math.RoundingMode.HALF_UP) + "分" : "已达标";
+    }
+
+    /** 活动类别代码 → 达标门槛使用的中文类别名 */
+    private String thresholdName(String code) {
+        if (code == null) return null;
+        return switch (code.trim().toUpperCase()) {
+            case "DE" -> "德育";
+            case "INT" -> "智育";
+            case "PE" -> "体育";
+            case "AE" -> "美育";
+            case "LE" -> "劳育";
+            case "X" -> "X模块";
+            default -> null;
+        };
+    }
+
+    /** 从六类汇总中按类别代码取实得分 */
+    private BigDecimal scoreOf(ScoreSummary s, String code) {
+        if (s == null || code == null) return BigDecimal.ZERO;
+        return switch (code.trim().toUpperCase()) {
+            case "DE" -> s.getDe();
+            case "INT" -> s.getInt_();
+            case "PE" -> s.getPe();
+            case "AE" -> s.getAe();
+            case "LE" -> s.getLe();
+            case "X" -> s.getX();
+            default -> BigDecimal.ZERO;
+        };
     }
 
     /** 新活动提醒 */
