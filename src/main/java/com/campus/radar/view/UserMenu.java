@@ -53,45 +53,25 @@ public class UserMenu {
             Cli.clear();
             Cli.banner("用户端 · 控制台", "欢迎 " + (studentBrief.isEmpty() ? username : studentBrief));
             Cli.breadcrumb("用户端");
-            Cli.item("1", "活动中心", "查询 / 排序 / 订阅 / 提醒 (U01~U04)");
-            Cli.item("2", "我的达标档案", "个人画像与达标判定 (U05)");
+            Cli.item("1", "全部活动", "按积分排序展示 (U02)");
+            Cli.item("2", "我的订阅", "增删关键词，即时生效");
+            Cli.item("3", "订阅匹配", "命中我的订阅关键词 (U03)");
+            Cli.item("4", "新活动提醒", "扫描并按规则提醒 (U04)");
+            Cli.item("5", "我的达标档案", "六类分明细与达标判定 (U05)");
             Cli.item("0", "退出登录", "返回登录页");
-            Cli.footer("输入编号进入", studentBrief.isEmpty() ? "当前学生 " + studentNo
+            Cli.footer("输入编号选择", studentBrief.isEmpty() ? "当前学生 " + studentNo
                     : studentBrief + " · " + studentNo);
 
             String c = Cli.cmd(in);
             if (c == null) { Cli.info("输入结束，已退出用户端"); return; }
             switch (c) {
-                case "1" -> activityPage(in);
-                case "2" -> profilePage(in);
-                case "0", "b", "3" -> { Cli.clear(); Cli.ok("已退出用户端"); System.out.println(); return; }
-                default -> { Cli.err("无效选择，请输入 0~2"); Cli.pause(in); }
-            }
-        }
-    }
-
-    /** 活动中心子页：U01~U04 */
-    private void activityPage(Scanner in) throws SQLException {
-        while (true) {
-            Cli.clear();
-            Cli.banner("活动中心", "发现活动 · 订阅管理 · 匹配 · 提醒");
-            Cli.breadcrumb("用户端", "活动中心");
-            Cli.item("1", "全部活动", "按积分排序展示 (U02)");
-            Cli.item("2", "我的订阅", "增删关键词，即时生效");
-            Cli.item("3", "订阅匹配", "命中我的订阅关键词 (U03)");
-            Cli.item("4", "新活动提醒", "扫描并按规则提醒 (U04)");
-            Cli.item("0", "返回上一级", "回到用户端菜单");
-            Cli.footer("输入编号选择");
-
-            String c = Cli.cmd(in);
-            if (c == null) return;
-            switch (c) {
                 case "1" -> { pageActivities(in); }
                 case "2" -> { manageSubscriptions(in); }
                 case "3" -> { showMatches(in); }
                 case "4" -> { doRemind(in); }
-                case "0", "b", "5" -> { return; }
-                default -> { Cli.err("无效选择"); Cli.pause(in); }
+                case "5" -> { showProfile(in); }
+                case "0", "b", "6" -> { Cli.clear(); Cli.ok("已退出用户端"); System.out.println(); return; }
+                default -> { Cli.err("无效选择，请输入 0~5"); Cli.pause(in); }
             }
         }
     }
@@ -105,7 +85,7 @@ public class UserMenu {
         while (true) {
             Cli.clear();
             Cli.banner("全部活动 · 按积分排序", "共 " + sorted.size() + " 条 · 第 " + page + "/" + total + " 页");
-            Cli.breadcrumb("用户端", "活动中心", "全部活动");
+            Cli.breadcrumb("用户端", "全部活动");
             int from = (page - 1) * size, to = Math.min(from + size, sorted.size());
             String[][] rows = new String[to - from][];
             for (int i = from; i < to; i++) {
@@ -130,7 +110,7 @@ public class UserMenu {
             List<String> kws = subscriptionService.listKeywords(userId);
             Cli.clear();
             Cli.banner("我的订阅", "当前 " + kws.size() + " 个关键词 · 增删即时生效");
-            Cli.breadcrumb("用户端", "活动中心", "我的订阅");
+            Cli.breadcrumb("用户端", "我的订阅");
             if (kws.isEmpty()) {
                 Cli.info("尚无订阅关键词，按 a 新增一个（如：讲座 / 竞赛 / 志愿）");
             } else {
@@ -142,7 +122,7 @@ public class UserMenu {
             }
             Cli.item("a", "新增关键词", "输入词后回车保存");
             Cli.item("d", "删除关键词", "输入 d 再加编号，如 d 1");
-            Cli.item("0", "返回上一级", "回到活动中心");
+            Cli.item("0", "返回上一级", "回到用户端菜单");
             Cli.footer("a 新增 · d 编号 删除");
 
             String c = Cli.cmd(in);
@@ -180,7 +160,7 @@ public class UserMenu {
         ScoreResult mine = scoreService.judge(studentNo);  // 当前学生的达标结果，用于算各类缺额
         Cli.clear();
         Cli.banner("订阅匹配", "命中 " + hit.size() + " 条活动");
-        Cli.breadcrumb("用户端", "活动中心", "订阅匹配");
+        Cli.breadcrumb("用户端", "订阅匹配");
         if (hit.isEmpty()) {
             Cli.info("暂无匹配的活动，试试调整订阅关键词");
         } else {
@@ -241,29 +221,9 @@ public class UserMenu {
         int n = new ReminderService().scanAndRemind(userId, username, activityDao.listAll());
         Cli.clear();
         Cli.banner("新活动提醒", "扫描完成");
-        Cli.breadcrumb("用户端", "活动中心", "新活动提醒");
+        Cli.breadcrumb("用户端", "新活动提醒");
         Cli.ok("本次提醒 " + n + " 条");
         Cli.pause(in);
-    }
-
-    /** 我的达标档案 U05 */
-    private void profilePage(Scanner in) throws SQLException {
-        while (true) {
-            Cli.clear();
-            Cli.banner("我的达标档案", "学号 " + studentNo + " · 六类积分与达标判定");
-            Cli.breadcrumb("用户端", "我的达标档案");
-            Cli.item("1", "查看档案", "六类分明细与达标结论 (U05)");
-            Cli.item("0", "返回上一级", "回到用户端菜单");
-            Cli.footer("输入编号选择");
-
-            String c = Cli.cmd(in);
-            if (c == null) return;
-            switch (c) {
-                case "1" -> { showProfile(in); }
-                case "0", "b", "2" -> { return; }
-                default -> { Cli.err("无效选择"); Cli.pause(in); }
-            }
-        }
     }
 
     /** 展示真实学生档案：六类分 + 合计 + 达标结论 */
@@ -271,7 +231,7 @@ public class UserMenu {
         ScoreResult r = scoreService.judge(studentNo);
         Cli.clear();
         Cli.banner("个人达标档案", "学号 " + studentNo);
-        Cli.breadcrumb("用户端", "我的达标档案", "详情");
+        Cli.breadcrumb("用户端", "我的达标档案");
 
         String verdict = r.isJudged() ? (r.isPassed() ? "达标 ✔" : "未达标 ✘") : "仅统计（不判定）";
 
