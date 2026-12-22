@@ -91,14 +91,26 @@ public class AdminMenu {
                     if (found == null) {
                         Cli.err("未找到该学号：" + no);
                     } else {
-                        Cli.table(new String[]{"学号", "姓名", "性别", "学生类型", "年级", "班级"},
-                                new String[][]{{found.getStudentNo(), found.getName(), found.getGender(),
-                                        found.getStudentType(), nullToDash(found.getGrade()), nullToDash(found.getClassName())}});
+                        Cli.section("基本信息");
+                        Cli.keyValue(new String[][]{
+                                {"学号", found.getStudentNo()},
+                                {"姓名", found.getName()},
+                                {"性别", nullToDash(found.getGender())},
+                                {"学生类型", nullToDash(found.getStudentType())},
+                                {"年级", nullToDash(found.getGrade())},
+                                {"专业", nullToDash(found.getMajor())},
+                                {"班级", nullToDash(found.getClassName())}
+                        });
                         Cli.section("六类得分明细");
-                        Cli.table(new String[]{"德育", "智育", "体育", "美育", "劳育", "X模块", "合计"},
-                                new String[][]{{fmt(found.getDeScore()), fmt(found.getIntScore()),
-                                        fmt(found.getPeScore()), fmt(found.getAeScore()),
-                                        fmt(found.getLeScore()), fmt(found.getxScore()), fmt(totalOf(found))}});
+                        Cli.keyValue(new String[][]{
+                                {"德育", fmt(found.getDeScore())},
+                                {"智育", fmt(found.getIntScore())},
+                                {"体育", fmt(found.getPeScore())},
+                                {"美育", fmt(found.getAeScore())},
+                                {"劳育", fmt(found.getLeScore())},
+                                {"X模块", fmt(found.getxScore())},
+                                {"合计", fmt(totalOf(found))}
+                        }, true);
                     }
                     Cli.pause(in);
                 }

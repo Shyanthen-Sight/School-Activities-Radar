@@ -152,6 +152,27 @@ public final class Cli {
         }
     }
 
+    /**
+     * 键值对列表：标签列等宽对齐，值紧随其后。适合详情页（如学生档案），
+     * 避免横向多列表格因单个长字段（如班级名）撑破边框、表头与数据错位。
+     * emphasizeLast=true 时最后一行加分隔线并高亮（用于合计）。
+     */
+    public static void keyValue(String[][] pairs) { keyValue(pairs, false); }
+
+    public static void keyValue(String[][] pairs, boolean emphasizeLast) {
+        int labelW = 0;
+        for (String[] p : pairs) labelW = Math.max(labelW, width(p[0]));
+        labelW += 2;
+        for (int i = 0; i < pairs.length; i++) {
+            boolean em = emphasizeLast && i == pairs.length - 1;
+            if (em) {
+                System.out.println("      " + SURFACE + "─".repeat(Math.min(W, labelW + 12)) + RESET);
+            }
+            System.out.println("      " + (em ? BOLD + GREEN : SUBTXT) + pad(pairs[i][0], labelW)
+                    + (em ? BOLD + GREEN : TEXT) + (pairs[i][1] == null ? "—" : pairs[i][1]) + RESET);
+        }
+    }
+
     /** 等待回车继续（默认提示） */
     public static void pause(Scanner in) { pause(in, null); }
 
