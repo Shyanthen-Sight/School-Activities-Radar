@@ -6,6 +6,7 @@ public class GraduateRule implements ScoreRule {
     public ScoreResult judge(ScoreSummary s) {
         ScoreResult r = new ScoreResult();
         r.setTotal(s.total());
+        r.setSummary(s);      // 仅统计六类分布
         r.setJudged(false);   // 不判定
         r.setPassed(false);   // 无达标概念
         return r;

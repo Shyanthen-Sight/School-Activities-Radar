@@ -7,8 +7,10 @@ import com.campus.radar.service.ActivityService;
 import com.campus.radar.service.ReminderService;
 import com.campus.radar.service.ScoreResult;
 import com.campus.radar.service.ScoreService;
+import com.campus.radar.service.ScoreSummary;
 import com.campus.radar.service.SubscriptionService;
 
+import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
@@ -163,16 +165,60 @@ public class UserMenu {
         Cli.breadcrumb("用户端", "我的达标档案", "详情");
 
         String verdict = r.isJudged() ? (r.isPassed() ? "达标 ✔" : "未达标 ✘") : "仅统计（不判定）";
-        Cli.section("达标结论");
-        Cli.table(new String[]{"合计积分", "判定状态", "结论"},
-                new String[][]{{r.getTotal().toString(), r.isJudged() ? "参与判定" : "不判定", verdict}});
 
+        // 六类积分明细：类别 / 达标线 / 已获得 / 状态
+        Cli.section("六类积分明细");
+        String[][] detail = sixScoreRows(r);
+        Cli.table(new String[]{"类别", "达标线", "已获得", "状态"}, detail);
+
+        // 达标结论
+        Cli.section("达标结论");
+        String totalNeed = r.isJudged() ? r.getTotalNeed().toString() : "—";
+        Cli.table(new String[]{"合计积分", "达标线", "判定状态", "结论"},
+                new String[][]{{r.getTotal().toString(), totalNeed,
+                        r.isJudged() ? "参与判定" : "不判定", verdict}});
+
+        // 缺口提示（达标线/已获得/还差，一目了然）
         Cli.section("缺口提示");
-        if (r.getGaps().isEmpty()) {
-            Cli.ok("无缺口，各类均已达标");
+        if (r.getGapInfos().isEmpty()) {
+            Cli.ok(r.isJudged() ? "无缺口，各类均已达标" : "研究生仅统计，不参与达标判定");
         } else {
-            for (String g : r.getGaps()) Cli.line("· " + g);
+            String[][] gapRows = new String[r.getGapInfos().size()][];
+            for (int i = 0; i < r.getGapInfos().size(); i++) {
+                ScoreResult.GapInfo g = r.getGapInfos().get(i);
+                gapRows[i] = new String[]{g.getCategory(), g.getNeed().toString(),
+                        g.getGot().toString(), g.getLack().toString()};
+            }
+            Cli.table(new String[]{"类别", "达标线", "已获得", "还差"}, gapRows);
         }
         Cli.pause(in);
+    }
+
+    /** 构造六类积分明细行：DE/INT/PE/AE/LE/X，达标线取规则门槛，状态按是否达标 */
+    private String[][] sixScoreRows(ScoreResult r) {
+        ScoreSummary s = r.getSummary();
+        String[][] rows = new String[6][];
+        String[] codes = {"DE", "INT", "PE", "AE", "LE", "X"};
+        String[] names = {"德育", "智育", "体育", "美育", "劳育", "X模块"};
+        for (int i = 0; i < 6; i++) {
+            String got = "0";
+            if (s != null) {
+                switch (codes[i]) {
+                    case "DE"  -> got = s.getDe().toString();
+                    case "INT" -> got = s.getInt_().toString();
+                    case "PE"  -> got = s.getPe().toString();
+                    case "AE"  -> got = s.getAe().toString();
+                    case "LE"  -> got = s.getLe().toString();
+                    case "X"   -> got = s.getX().toString();
+                }
+            }
+            BigDecimal need = r.getThresholds().get(names[i]);
+            String needTxt = (need == null) ? "—" : need.toString();
+            String status;
+            if (!r.isJudged() || need == null) status = "—";
+            else status = new BigDecimal(got).compareTo(need) >= 0 ? "达标 ✓" : "未达标 ✘";
+            rows[i] = new String[]{names[i], needTxt, got, status};
+        }
+        return rows;
     }
 }

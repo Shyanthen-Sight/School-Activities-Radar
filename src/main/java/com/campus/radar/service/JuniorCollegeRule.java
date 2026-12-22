@@ -8,6 +8,11 @@ public class JuniorCollegeRule implements ScoreRule {
     public ScoreResult judge(ScoreSummary s) {
         ScoreResult r = new ScoreResult();
         r.setTotal(s.total());
+        r.setSummary(s);
+        r.setTotalNeed(new BigDecimal("100"));
+        r.setThreshold("德育", new BigDecimal("20"));
+        r.setThreshold("美育", new BigDecimal("20"));
+        r.setThreshold("劳育", new BigDecimal("20"));
         boolean pass = true;
 
         String[] cats = {"德育", "美育", "劳育"};
@@ -15,11 +20,12 @@ public class JuniorCollegeRule implements ScoreRule {
         BigDecimal need = new BigDecimal("20");
         for (int i = 0; i < cats.length; i++) {
             if (vals[i].compareTo(need) < 0) {
-                r.addGap(cats[i], need.subtract(vals[i])); pass = false;
+                r.addGap(cats[i], need, vals[i]); pass = false;
             }
         }
-        if (s.total().compareTo(new BigDecimal("100")) < 0) {
-            r.addGap("合计", new BigDecimal("100").subtract(s.total())); pass = false;
+        BigDecimal totalNeed = new BigDecimal("100");
+        if (s.total().compareTo(totalNeed) < 0) {
+            r.addGap("合计", totalNeed, s.total()); pass = false;
         }
         r.setPassed(pass);
         return r;
