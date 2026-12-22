@@ -17,7 +17,7 @@ class SubscriptionManageTest {
         final List<String> store = new ArrayList<>();
         @Override public List<String> listKeywords(long userId) { return new ArrayList<>(store); }
         @Override public boolean exists(long userId, String keyword) { return store.contains(keyword); }
-        @Override public long add(long userId, String keyword) { store.add(keyword); return store.size(); }
+        @Override public int add(long userId, String keyword) { store.add(keyword); return store.size(); }
         @Override public int remove(long userId, String keyword) { return store.remove(keyword) ? 1 : 0; }
     }
 

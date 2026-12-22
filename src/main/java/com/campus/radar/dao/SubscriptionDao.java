@@ -21,15 +21,13 @@ public class SubscriptionDao extends BaseDao {
         return list;
     }
 
-    public long add(long userId, String keyword) throws SQLException {
+    /** 新增订阅；返回插入行数。不使用 getGeneratedKeys，避免部分 MySQL 驱动在 fat jar 下的类缺失问题。 */
+    public int add(long userId, String keyword) throws SQLException {
         String sql = "INSERT INTO subscription(user_id, keyword) VALUES(?,?)";
-        try (PreparedStatement ps = conn().prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
+        try (PreparedStatement ps = conn().prepareStatement(sql)) {
             ps.setLong(1, userId);
             ps.setString(2, keyword);
-            ps.executeUpdate();
-            try (ResultSet rs = ps.getGeneratedKeys()) {
-                return rs.next() ? rs.getLong(1) : 0L;
-            }
+            return ps.executeUpdate();
         }
     }
 
