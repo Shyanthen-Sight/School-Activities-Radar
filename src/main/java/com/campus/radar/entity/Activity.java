@@ -2,7 +2,7 @@ package com.campus.radar.entity;
 
 import java.time.LocalDateTime;
 
-public abstract class Activity {
+public abstract class Activity implements CalcRule {
     private long id;
     private String title;
     private String type;

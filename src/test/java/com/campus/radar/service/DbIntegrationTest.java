@@ -1,8 +1,11 @@
 package com.campus.radar.service;
 
 import com.campus.radar.dao.ActivityDao;
+import com.campus.radar.dao.ReminderRuleDao;
+import com.campus.radar.dao.SubscriptionDao;
 import com.campus.radar.entity.Activity;
 import com.campus.radar.entity.Lecture;
+import com.campus.radar.notify.Notifier;
 import com.campus.radar.util.DbUtil;
 import com.campus.radar.fetch.MockFetcher;
 import org.junit.jupiter.api.AfterEach;
@@ -13,6 +16,7 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,7 +37,16 @@ class DbIntegrationTest {
         c.prepareStatement("DELETE FROM audit_log WHERE comment LIKE 'UT-%'").executeUpdate();
         c.prepareStatement("DELETE FROM score_record WHERE reason LIKE 'UT-%'").executeUpdate();
         c.prepareStatement("DELETE FROM participation WHERE activity_id IN (SELECT id FROM activity WHERE title LIKE 'UT-%')").executeUpdate();
+        c.prepareStatement("DELETE FROM notified_record WHERE activity_id IN (SELECT id FROM activity WHERE title LIKE 'UT-%')").executeUpdate();
+        c.prepareStatement("DELETE FROM subscription WHERE keyword LIKE 'UT-%'").executeUpdate();
+        c.prepareStatement("DELETE FROM reminder_rule WHERE keyword LIKE 'UT-%'").executeUpdate();
         c.prepareStatement("DELETE FROM activity WHERE title LIKE 'UT-%'").executeUpdate();
+    }
+
+    /** 记录通知次数的假 Notifier，用于断言提醒确实发出 */
+    private static class CountingNotifier implements Notifier {
+        final List<String> sent = new ArrayList<>();
+        @Override public void send(String receiver, String message) { sent.add(message); }
     }
 
     private long insertTestActivity(String title) throws Exception {
@@ -93,5 +106,42 @@ class DbIntegrationTest {
         scoreService.audit(rid, 1, 1L, "UT-13达标");
         ScoreResult after = scoreService.judge("232154101137");
         assertEquals(beforeTotal.add(new BigDecimal("2.0")), after.getTotal());
+    }
+
+    @Test
+    void it02_subscribeMatchRemindThenDedup() throws Exception {
+        DbUtil.setAccount("radar_admin");
+        long userId = 361L;  // 测试学生（夏飞）
+        SubscriptionDao subDao = new SubscriptionDao();
+        ReminderRuleDao ruleDao = new ReminderRuleDao();
+        subDao.add(userId, "UT-IT02");
+        ruleDao.add(userId, "DE", new BigDecimal("0"), "UT-IT02");
+
+        Lecture hit = new Lecture();
+        hit.setTitle("UT-IT02命中讲座"); hit.setType("Lecture"); hit.setCategoryCode("DE");
+        hit.setSource("test"); hit.setHours(1);
+        hit.setEventTime(LocalDateTime.of(2026, 12, 30, 10, 0));
+        assertEquals(1, activityDao.dedupInsert(List.of(hit)), "测试活动应成功入库 1 条");
+        long hitId;
+        try (PreparedStatement ps = DbUtil.getConnection().prepareStatement(
+                "SELECT id FROM activity WHERE title='UT-IT02命中讲座'")) {
+            try (var rs = ps.executeQuery()) { hitId = rs.next() ? rs.getLong(1) : 0L; }
+        }
+        hit.setId(hitId);
+        assertTrue(hitId > 0, "应能查回测试活动 id");
+
+        SubscriptionService subService = new SubscriptionService(subDao);
+        assertTrue(subService.listKeywords(userId).stream().anyMatch(k -> k.contains("UT-IT02")),
+                "订阅关键词应已存在");
+
+        CountingNotifier notifier = new CountingNotifier();
+        ReminderService reminder = new ReminderService(ruleDao, new com.campus.radar.dao.NotifiedRecordDao(), notifier);
+        int first = reminder.scanAndRemind(userId, "test", List.of(hit));
+        assertEquals(1, first, "首次扫描应命中并提醒 1 次");
+        assertEquals(1, notifier.sent.size(), "应实际发出 1 条通知");
+
+        int second = reminder.scanAndRemind(userId, "test", List.of(hit));
+        assertEquals(0, second, "同日再次扫描应因去重不再提醒");
+        assertEquals(1, notifier.sent.size(), "通知总数仍为 1");
     }
 }
