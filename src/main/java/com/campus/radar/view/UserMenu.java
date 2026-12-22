@@ -41,7 +41,7 @@ public class UserMenu {
             Cli.item("1", "活动中心", "查询 / 排序 / 订阅 / 提醒 (U01~U04)");
             Cli.item("2", "我的达标档案", "个人画像与达标判定 (U05)");
             Cli.item("0", "退出登录", "返回登录页");
-            Cli.footer("输入编号进入；b 返回上一级 / 退出");
+            Cli.footer("输入编号进入 · b 返回", "当前学生 " + studentNo);
 
             String c = Cli.cmd(in);
             if (c == null) { Cli.info("输入结束，已退出用户端"); return; }
@@ -96,7 +96,7 @@ public class UserMenu {
                         a.getCategoryName(), a.getEstimatedScore() + "分"};
             }
             Cli.table(new String[]{"ID", "活动标题", "类别", "积分"}, rows);
-            Cli.footer("n 下一页 · p 上一页 · b 返回 (" + (from + 1) + "-" + to + " / " + sorted.size() + ")");
+            Cli.footer("n 下一页 · p 上一页 · b 返回", "第 " + page + "/" + total + " 页 · 显示 " + (from + 1) + "-" + to + " / " + sorted.size());
             String c = Cli.cmd(in);
             if (c == null || c.equals("b") || c.isEmpty()) return;
             if (c.equals("n") && page < total) page++;

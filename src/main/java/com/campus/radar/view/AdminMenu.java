@@ -25,7 +25,7 @@ public class AdminMenu {
             Cli.item("2", "学生画像", "查询真实学生档案 (M05)");
             Cli.item("3", "积分规则", "六类规则口径说明 (M03)");
             Cli.item("0", "退出登录", "返回登录页");
-            Cli.footer("输入编号进入；b 返回上一级 / 退出");
+            Cli.footer("输入编号进入 · b 返回", "管理员 · 系统控制台");
 
             String c = Cli.cmd(in);
             if (c == null) { Cli.info("输入结束，已退出管理端"); return; }
@@ -135,7 +135,7 @@ public class AdminMenu {
                         a.getCategoryName(), a.getEstimatedScore() + "分", a.getType()};
             }
             Cli.table(new String[]{"ID", "活动标题", "类别", "估值", "类型"}, rows);
-            Cli.footer("n 下一页 · p 上一页 · b 返回 (" + (from + 1) + "-" + to + " / " + list.size() + ")");
+            Cli.footer("n 下一页 · p 上一页 · b 返回", "第 " + page + "/" + total + " 页 · 显示 " + (from + 1) + "-" + to + " / " + list.size());
             String c = Cli.cmd(in);
             if (c == null || c.equals("b") || c.isEmpty()) return;
             if (c.equals("n") && page < total) page++;
@@ -162,7 +162,7 @@ public class AdminMenu {
                         s.getDeScore().toString(), s.getIntScore().toString()};
             }
             Cli.table(new String[]{"学号", "姓名", "学生类型", "德育", "智育"}, rows);
-            Cli.footer("n 下一页 · p 上一页 · b 返回 (" + (from + 1) + "-" + to + " / " + list.size() + ")");
+            Cli.footer("n 下一页 · p 上一页 · b 返回", "第 " + page + "/" + total + " 页 · 显示 " + (from + 1) + "-" + to + " / " + list.size());
             String c = Cli.cmd(in);
             if (c == null || c.equals("b") || c.isEmpty()) return;
             if (c.equals("n") && page < total) page++;
