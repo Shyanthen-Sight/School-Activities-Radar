@@ -129,11 +129,11 @@ public class UserMenu {
                 Cli.table(new String[]{"编号", "关键词"}, rows);
             }
             Cli.item("a", "新增关键词", "输入词后回车保存");
-            Cli.item("d", "删除关键词", "输入 d 再加编号，如 d 1");
+            Cli.item("d", "删除关键词", "删除一个订阅关键词");
             Cli.item("0", "返回上一级", "回到用户端菜单");
-            Cli.footer("a 新增 · d 编号 删除");
+            Cli.footer("a 新增 · d 删除 · 0 返回");
 
-            String c = Cli.promptCmd(in, "操作（a/d/0）");
+            String c = Cli.promptCmd(in, "操作（a新增/d删除/0返回）");
             if (c == null) return;
             if (c.equals("0") || c.equals("b")) return;
             if (c.equals("a")) {
@@ -142,16 +142,17 @@ public class UserMenu {
                 if (subscriptionService.subscribe(userId, kw)) Cli.ok("已订阅：" + kw.trim());
                 else Cli.err("订阅失败：关键词为空或已存在");
                 Cli.pause(in);
-            } else if (c.startsWith("d")) {
-                String arg = c.substring(1).trim();
+            } else if (c.equals("d")) {
+                String arg = Cli.input(in, "订阅编号");
+                if (arg == null) return;
                 int idx = -1;
-                try { idx = Integer.parseInt(arg) - 1; } catch (NumberFormatException ignored) { }
+                try { idx = Integer.parseInt(arg.trim()) - 1; } catch (NumberFormatException ignored) { }
                 if (idx >= 0 && idx < kws.size()) {
                     String removed = kws.get(idx);
                     if (subscriptionService.unsubscribe(userId, removed)) Cli.ok("已删除：" + removed);
                     else Cli.err("删除失败");
                 } else {
-                    Cli.err("无效编号，请输入 d 加列表中的编号，如 d 1");
+                    Cli.err("无效编号，请输入列表中的编号");
                 }
                 Cli.pause(in);
             } else {
@@ -311,10 +312,10 @@ public class UserMenu {
                 Cli.table(new String[]{"编号", "规则号", "类别", "最低分", "关键词", "状态"}, rows);
             }
             Cli.item("a", "新增规则", "按引导录入类别/最低分/关键词");
-            Cli.item("d", "删除规则", "输入 d 加编号，如 d 1");
-            Cli.item("t", "启停规则", "输入 t 加编号，如 t 1");
+            Cli.item("d", "删除规则", "删除一条提醒规则");
+            Cli.item("t", "启停规则", "启用或停用一条规则");
             Cli.item("0", "返回上一级", "回到用户端菜单");
-            String c = Cli.promptCmd(in, "操作（a/d/t/0）");
+            String c = Cli.promptCmd(in, "操作（a新增/d删除/t启停/0返回）");
             if (c == null || c.equals("0") || c.equals("b")) return;
             if (c.equals("a")) {
                 String catChoice = Cli.promptCmd(in, "关注类别（0全部/1德育/2智育/3体育/4美育/5劳育/6拓展）");
@@ -335,16 +336,17 @@ public class UserMenu {
                 dao.add(userId, cat, min, kw.trim().isEmpty() ? null : kw.trim());
                 Cli.ok("已新增提醒规则");
                 Cli.pause(in);
-            } else if (c.startsWith("d") || c.startsWith("t")) {
-                String arg = c.substring(1).trim();
+            } else if (c.equals("d") || c.equals("t")) {
+                String arg = Cli.input(in, "规则编号");
+                if (arg == null) return;
                 int idx = -1;
-                try { idx = Integer.parseInt(arg) - 1; } catch (NumberFormatException ignored) { }
+                try { idx = Integer.parseInt(arg.trim()) - 1; } catch (NumberFormatException ignored) { }
                 if (idx < 0 || idx >= rules.size()) {
-                    Cli.err("无效编号，请输入 " + c.charAt(0) + " 加列表编号，如 " + c.charAt(0) + " 1");
+                    Cli.err("无效编号，请输入列表中的编号");
                 } else {
                     ReminderRuleDao.Rule r = rules.get(idx);
-                    int n = c.charAt(0) == 'd' ? dao.delete(userId, r.id) : dao.toggle(userId, r.id);
-                    if (n > 0) Cli.ok(c.charAt(0) == 'd' ? "已删除规则 " + r.id : "已切换规则 " + r.id + " 状态");
+                    int n = c.equals("d") ? dao.delete(userId, r.id) : dao.toggle(userId, r.id);
+                    if (n > 0) Cli.ok(c.equals("d") ? "已删除规则 " + r.id : "已切换规则 " + r.id + " 状态");
                     else Cli.err("操作失败");
                 }
                 Cli.pause(in);

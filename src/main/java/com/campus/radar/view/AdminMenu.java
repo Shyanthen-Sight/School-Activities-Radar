@@ -401,19 +401,20 @@ public class AdminMenu {
                 }
                 Cli.table(new String[]{"流水号", "学号", "类别", "积分", "结果", "意见"}, rows);
             }
-            Cli.item("1", "通过", "输入 1 加流水号，如 1 5");
-            Cli.item("2", "驳回", "输入 2 加流水号，需填驳回原因");
+            Cli.item("1", "通过", "通过一条待审核流水");
+            Cli.item("2", "驳回", "驳回一条待审核流水，需填原因");
             Cli.item("0", "返回上一级", "回到管理端菜单");
-            String c = Cli.promptCmd(in, "操作（通过号 / 驳回号 / 0）");
+            String c = Cli.promptCmd(in, "操作（1通过/2驳回/0返回）");
             if (c == null || c.equals("0") || c.equals("b")) return;
             int status;
-            String arg;
-            if (c.startsWith("1")) { status = 1; arg = c.substring(1).trim(); }
-            else if (c.startsWith("2")) { status = 2; arg = c.substring(1).trim(); }
-            else { Cli.err("无效选择"); Cli.pause(in); continue; }
+            if (c.equals("1")) status = 1;
+            else if (c.equals("2")) status = 2;
+            else { Cli.err("无效选择，请输入 1、2 或 0"); Cli.pause(in); continue; }
+            String arg = Cli.input(in, "流水号");
+            if (arg == null) return;
             long rid;
-            try { rid = Long.parseLong(arg); }
-            catch (NumberFormatException e) { Cli.err("请输入流水号，如 1 5"); Cli.pause(in); continue; }
+            try { rid = Long.parseLong(arg.trim()); }
+            catch (NumberFormatException e) { Cli.err("流水号必须是数字"); Cli.pause(in); continue; }
             boolean exists = false;
             for (ScoreRecordDao.Pending p : pending) if (p.id == rid) { exists = true; break; }
             if (!exists) { Cli.err("未找到待审核流水 " + rid); Cli.pause(in); continue; }
@@ -460,14 +461,16 @@ public class AdminMenu {
                 }
                 Cli.table(new String[]{"编号", "学号", "关键词", "订阅时间"}, data);
             }
-            Cli.item("d", "删除订阅", "输入 d 加编号，如 d 1");
+            Cli.item("d", "删除订阅", "删除一条订阅关键词");
             Cli.item("0", "返回上一级", "回到管理端菜单");
             String c = Cli.promptCmd(in, "操作（d/0）");
             if (c == null || c.equals("0") || c.equals("b")) return;
-            if (c.startsWith("d")) {
+            if (c.equals("d")) {
+                String arg = Cli.input(in, "订阅编号");
+                if (arg == null) return;
                 long id;
-                try { id = Long.parseLong(c.substring(1).trim()); }
-                catch (NumberFormatException e) { Cli.err("请输入编号，如 d 1"); Cli.pause(in); continue; }
+                try { id = Long.parseLong(arg.trim()); }
+                catch (NumberFormatException e) { Cli.err("编号必须是数字"); Cli.pause(in); continue; }
                 boolean exists = false;
                 for (SubscriptionDao.Row r : rows) if (r.id == id) { exists = true; break; }
                 if (!exists) { Cli.err("未找到编号 " + id); Cli.pause(in); continue; }
@@ -550,11 +553,11 @@ public class AdminMenu {
             }
             Cli.table(new String[]{"编号", "用户名(学号)", "角色", "数据库账号", "状态"}, rows);
             Cli.item("q", "搜索学号", "输入学号片段筛选，回车清空");
-            Cli.item("e", "启用/停用", "输入 e 加编号，如 e 3");
-            Cli.item("r", "切换角色", "输入 r 加编号，如 r 3");
+            Cli.item("e", "启用/停用", "切换用户的启用状态");
+            Cli.item("r", "切换角色", "切换用户的角色");
             Cli.item("n", "下一页", "p 上一页");
             Cli.item("0", "返回上一级", "回到管理端菜单");
-            String c = Cli.promptCmd(in, "操作（搜索/启停/角色/翻页/0）");
+            String c = Cli.promptCmd(in, "操作（q搜索/e启停/r角色/n翻页/0）");
             if (c == null || c.equals("0") || c.equals("b")) return;
             if (c.equals("q")) {
                 String kw = Cli.input(in, "学号片段（直接回车清空）");
@@ -563,10 +566,12 @@ public class AdminMenu {
             } else if (c.equals("n") && page < total) page++;
             else if (c.equals("p") && page > 1) page--;
             else if (c.equals("n") || c.equals("p")) Cli.info(c.equals("n") ? "已是最后一页" : "已是第一页");
-            else if (c.startsWith("e") || c.startsWith("r")) {
+            else if (c.equals("e") || c.equals("r")) {
+                String arg = Cli.input(in, "用户编号");
+                if (arg == null) return;
                 long id;
-                try { id = Long.parseLong(c.substring(1).trim()); }
-                catch (NumberFormatException ex) { Cli.err("请输入编号，如 e 3"); Cli.pause(in); continue; }
+                try { id = Long.parseLong(arg.trim()); }
+                catch (NumberFormatException ex) { Cli.err("编号必须是数字"); Cli.pause(in); continue; }
                 User target = null;
                 for (User u : users) if (u.getId() == id) { target = u; break; }
                 if (target == null) { Cli.err("当前页未找到编号 " + id); Cli.pause(in); continue; }
@@ -675,11 +680,11 @@ public class AdminMenu {
             });
 
             Cli.item("a", "新增规则", "按引导录入计分规则");
-            Cli.item("m", "修改规则", "输入 m 加编号，如 m 1");
-            Cli.item("t", "启停规则", "输入 t 加编号，如 t 1");
-            Cli.item("d", "删除规则", "输入 d 加编号，如 d 1");
+            Cli.item("m", "修改规则", "修改一条已有规则");
+            Cli.item("t", "启停规则", "启用或停用一条规则");
+            Cli.item("d", "删除规则", "删除一条规则");
             Cli.item("0", "返回上一级", "回到管理端菜单");
-            String c = Cli.promptCmd(in, "操作（a/m/t/d/0）");
+            String c = Cli.promptCmd(in, "操作（a新增/m修改/t启停/d删除/0）");
             if (c == null || c.equals("0") || c.equals("b")) return;
             if (c.equals("a")) {
                 ScoreRuleDao.Rule r = readRuleForm(in, null, catCodes, calcTypes);
@@ -687,12 +692,13 @@ public class AdminMenu {
                 int n = dao.insert(r);
                 if (n > 0) Cli.ok("已新增规则：" + r.ruleName); else Cli.err("新增失败，规则名可能重复");
                 Cli.pause(in);
-            } else if (c.startsWith("m") || c.startsWith("t") || c.startsWith("d")) {
-                String arg = c.substring(1).trim();
+            } else if (c.equals("m") || c.equals("t") || c.equals("d")) {
+                String arg = Cli.input(in, "规则编号");
+                if (arg == null) return;
                 int idx = -1;
-                try { idx = Integer.parseInt(arg) - 1; } catch (NumberFormatException ignored) { }
+                try { idx = Integer.parseInt(arg.trim()) - 1; } catch (NumberFormatException ignored) { }
                 if (idx < 0 || idx >= rules.size()) {
-                    Cli.err("无效编号，请输入 " + c.charAt(0) + " 加列表编号"); Cli.pause(in); continue;
+                    Cli.err("无效编号，请输入列表中的编号"); Cli.pause(in); continue;
                 }
                 ScoreRuleDao.Rule old = rules.get(idx);
                 char op = c.charAt(0);
