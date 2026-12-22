@@ -47,12 +47,10 @@ public class LoginView {
                 Cli.line("密　码：学号后 6 位（如 101137）");
             }
             System.out.println();
-            System.out.print("    " + (roleChoice == 1 ? "用户名" : "学　号") + "：");
-            String user = Cli.readLine(in);
+            String user = Cli.input(in, roleChoice == 1 ? "用户名" : "学　号");
             if (user == null) { Cli.err("输入结束，已退出"); return; }
             if (user.trim().equalsIgnoreCase("b")) continue; // 返回身份选择
-            System.out.print("    密　码：");
-            String pwd = Cli.readLine(in);
+            String pwd = Cli.input(in, "密　码");
             if (pwd == null) { Cli.err("输入结束，已退出"); return; }
             if (pwd.trim().equalsIgnoreCase("b")) continue; // 返回身份选择
 

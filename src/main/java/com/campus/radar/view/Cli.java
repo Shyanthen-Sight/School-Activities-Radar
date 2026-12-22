@@ -173,6 +173,21 @@ public final class Cli {
         }
     }
 
+    /**
+     * 带边框的单行输入：顶边标题框 + 左侧框线引导 + 底边收口，
+     * 让用户输入区有明确边界，增强可视化。
+     */
+    public static String input(Scanner in, String label) {
+        System.out.println(BOLD + BLUE + "  ┌─ " + label + " "
+                + repeat("─", Math.max(2, W - width(label) - 5)) + "┐" + RESET);
+        System.out.print(BLUE + "  │ " + TEXT);
+        System.out.flush();
+        String s = readLine(in);
+        System.out.println(RESET);
+        System.out.println(BLUE + "  └" + "─".repeat(W) + "┘" + RESET);
+        return s;
+    }
+
     /** 等待回车继续（默认提示） */
     public static void pause(Scanner in) { pause(in, null); }
 
