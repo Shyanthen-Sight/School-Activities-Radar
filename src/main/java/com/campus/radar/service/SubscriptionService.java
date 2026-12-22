@@ -27,7 +27,7 @@ public class SubscriptionService {
 
     /** 用户订阅的所有关键词中，任一命中即入选 */
     public List<Activity> match(long userId, List<Activity> activities) throws SQLException {
-        List<String> keywords = subscriptionDao.listKeywords(userId);
+        List<String> keywords = listKeywords(userId);
         List<Activity> result = new ArrayList<>();
         for (Activity a : activities) {
             for (String kw : keywords) {
@@ -35,5 +35,25 @@ public class SubscriptionService {
             }
         }
         return result;
+    }
+
+    /** 列出当前用户关键词 */
+    public List<String> listKeywords(long userId) throws SQLException {
+        return subscriptionDao.listKeywords(userId);
+    }
+
+    /** 新增订阅：返回 true 成功，false 表示空白/重复。关键词自动去空格。 */
+    public boolean subscribe(long userId, String keyword) throws SQLException {
+        if (keyword == null) return false;
+        String kw = keyword.trim();
+        if (kw.isEmpty() || subscriptionDao.exists(userId, kw)) return false;
+        subscriptionDao.add(userId, kw);
+        return true;
+    }
+
+    /** 删除订阅：返回 true 表示确实删掉一条 */
+    public boolean unsubscribe(long userId, String keyword) throws SQLException {
+        if (keyword == null || keyword.trim().isEmpty()) return false;
+        return subscriptionDao.remove(userId, keyword.trim()) > 0;
     }
 }

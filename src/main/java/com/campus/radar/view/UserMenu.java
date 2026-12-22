@@ -74,11 +74,12 @@ public class UserMenu {
     private void activityPage(Scanner in) throws SQLException {
         while (true) {
             Cli.clear();
-            Cli.banner("活动中心", "发现活动 · 订阅匹配 · 新活动提醒");
+            Cli.banner("活动中心", "发现活动 · 订阅管理 · 匹配 · 提醒");
             Cli.breadcrumb("用户端", "活动中心");
             Cli.item("1", "全部活动", "按积分排序展示 (U02)");
-            Cli.item("2", "订阅匹配", "命中我的订阅关键词 (U03)");
-            Cli.item("3", "新活动提醒", "扫描并按规则提醒 (U04)");
+            Cli.item("2", "我的订阅", "增删关键词，即时生效");
+            Cli.item("3", "订阅匹配", "命中我的订阅关键词 (U03)");
+            Cli.item("4", "新活动提醒", "扫描并按规则提醒 (U04)");
             Cli.item("0", "返回上一级", "回到用户端菜单");
             Cli.footer("输入编号选择");
 
@@ -86,9 +87,10 @@ public class UserMenu {
             if (c == null) return;
             switch (c) {
                 case "1" -> { pageActivities(in); }
-                case "2" -> { showMatches(in); }
-                case "3" -> { doRemind(in); }
-                case "0", "b", "4" -> { return; }
+                case "2" -> { manageSubscriptions(in); }
+                case "3" -> { showMatches(in); }
+                case "4" -> { doRemind(in); }
+                case "0", "b", "5" -> { return; }
                 default -> { Cli.err("无效选择"); Cli.pause(in); }
             }
         }
@@ -119,6 +121,56 @@ public class UserMenu {
             else if (c.equals("p") && page > 1) page--;
             else if (c.equals("n")) Cli.info("已是最后一页");
             else if (c.equals("p")) Cli.info("已是第一页");
+        }
+    }
+
+    /** 我的订阅：增删关键词，即时生效 */
+    private void manageSubscriptions(Scanner in) throws SQLException {
+        while (true) {
+            List<String> kws = subscriptionService.listKeywords(userId);
+            Cli.clear();
+            Cli.banner("我的订阅", "当前 " + kws.size() + " 个关键词 · 增删即时生效");
+            Cli.breadcrumb("用户端", "活动中心", "我的订阅");
+            if (kws.isEmpty()) {
+                Cli.info("尚无订阅关键词，按 a 新增一个（如：讲座 / 竞赛 / 志愿）");
+            } else {
+                String[][] rows = new String[kws.size()][];
+                for (int i = 0; i < kws.size(); i++) {
+                    rows[i] = new String[]{String.valueOf(i + 1), kws.get(i)};
+                }
+                Cli.table(new String[]{"编号", "关键词"}, rows);
+            }
+            Cli.item("a", "新增关键词", "输入词后回车保存");
+            Cli.item("d", "删除关键词", "输入 d 再加编号，如 d 1");
+            Cli.item("0", "返回上一级", "回到活动中心");
+            Cli.footer("a 新增 · d 编号 删除");
+
+            String c = Cli.cmd(in);
+            if (c == null) return;
+            if (c.equals("0") || c.equals("b")) return;
+            if (c.equals("a")) {
+                System.out.print("    新关键词：");
+                String kw = Cli.readLine(in);
+                if (kw == null) return;
+                if (subscriptionService.subscribe(userId, kw)) Cli.ok("已订阅：" + kw.trim());
+                else Cli.err("订阅失败：关键词为空或已存在");
+                Cli.pause(in);
+            } else if (c.startsWith("d")) {
+                String arg = c.substring(1).trim();
+                int idx = -1;
+                try { idx = Integer.parseInt(arg) - 1; } catch (NumberFormatException ignored) { }
+                if (idx >= 0 && idx < kws.size()) {
+                    String removed = kws.get(idx);
+                    if (subscriptionService.unsubscribe(userId, removed)) Cli.ok("已删除：" + removed);
+                    else Cli.err("删除失败");
+                } else {
+                    Cli.err("无效编号，请输入 d 加列表中的编号，如 d 1");
+                }
+                Cli.pause(in);
+            } else {
+                Cli.err("无效选择");
+                Cli.pause(in);
+            }
         }
     }
 

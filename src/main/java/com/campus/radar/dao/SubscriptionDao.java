@@ -32,4 +32,26 @@ public class SubscriptionDao extends BaseDao {
             }
         }
     }
+
+    /** 当前用户是否已订阅某关键词（防止重复订阅，按用户隔离） */
+    public boolean exists(long userId, String keyword) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM subscription WHERE user_id = ? AND keyword = ?";
+        try (PreparedStatement ps = conn().prepareStatement(sql)) {
+            ps.setLong(1, userId);
+            ps.setString(2, keyword);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) > 0;
+            }
+        }
+    }
+
+    /** 删除当前用户的一条订阅；返回删除行数 */
+    public int remove(long userId, String keyword) throws SQLException {
+        String sql = "DELETE FROM subscription WHERE user_id = ? AND keyword = ?";
+        try (PreparedStatement ps = conn().prepareStatement(sql)) {
+            ps.setLong(1, userId);
+            ps.setString(2, keyword);
+            return ps.executeUpdate();
+        }
+    }
 }
