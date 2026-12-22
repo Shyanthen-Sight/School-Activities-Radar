@@ -20,7 +20,7 @@ public class LoginView {
             Cli.item("1", "管理员登录", "管理数据 / 活动 / 审核");
             Cli.item("2", "学生登录", "学号登录 · 查询 / 订阅 / 达标档案");
             Cli.item("0", "退出程序", "");
-            Cli.footer("输入编号选择 · b 返回", "校园活动雷达 v1.0 · 未登录");
+            Cli.footer("输入编号选择", "校园活动雷达 v1.0 · 未登录");
 
             String choice = Cli.cmd(in);
             if (choice == null) { Cli.clear(); Cli.info("输入结束，已退出"); return; }

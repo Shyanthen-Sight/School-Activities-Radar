@@ -25,7 +25,7 @@ public class AdminMenu {
             Cli.item("2", "学生画像", "查询真实学生档案 (M05)");
             Cli.item("3", "积分规则", "六类规则口径说明 (M03)");
             Cli.item("0", "退出登录", "返回登录页");
-            Cli.footer("输入编号进入 · b 返回", "管理员 · 系统控制台");
+            Cli.footer("输入编号进入", "管理员 · 系统控制台");
 
             String c = Cli.cmd(in);
             if (c == null) { Cli.info("输入结束，已退出管理端"); return; }
@@ -48,7 +48,7 @@ public class AdminMenu {
             Cli.item("1", "全部活动", "按 id 列出");
             Cli.item("2", "按积分排序", "高积分优先");
             Cli.item("0", "返回上一级", "回到管理端菜单");
-            Cli.footer("输入编号；b 返回上一级");
+            Cli.footer("输入编号选择");
 
             String c = Cli.cmd(in);
             if (c == null) return;
@@ -71,7 +71,7 @@ public class AdminMenu {
             Cli.item("1", "查看全部", "分页列出画像");
             Cli.item("2", "按学号查询", "输入 12 位学号");
             Cli.item("0", "返回上一级", "回到管理端菜单");
-            Cli.footer("输入编号；b 返回上一级");
+            Cli.footer("输入编号选择");
 
             String c = Cli.cmd(in);
             if (c == null) return;

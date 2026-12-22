@@ -43,7 +43,7 @@ public class UserMenu {
             Cli.item("1", "活动中心", "查询 / 排序 / 订阅 / 提醒 (U01~U04)");
             Cli.item("2", "我的达标档案", "个人画像与达标判定 (U05)");
             Cli.item("0", "退出登录", "返回登录页");
-            Cli.footer("输入编号进入 · b 返回", "当前学生 " + studentNo);
+            Cli.footer("输入编号进入", "当前学生 " + studentNo);
 
             String c = Cli.cmd(in);
             if (c == null) { Cli.info("输入结束，已退出用户端"); return; }
@@ -66,7 +66,7 @@ public class UserMenu {
             Cli.item("2", "订阅匹配", "命中我的订阅关键词 (U03)");
             Cli.item("3", "新活动提醒", "扫描并按规则提醒 (U04)");
             Cli.item("0", "返回上一级", "回到用户端菜单");
-            Cli.footer("输入编号；b 返回上一级");
+            Cli.footer("输入编号选择");
 
             String c = Cli.cmd(in);
             if (c == null) return;
@@ -188,7 +188,7 @@ public class UserMenu {
             Cli.breadcrumb("用户端", "我的达标档案");
             Cli.item("1", "查看档案", "六类分明细与达标结论 (U05)");
             Cli.item("0", "返回上一级", "回到用户端菜单");
-            Cli.footer("输入编号；b 返回上一级");
+            Cli.footer("输入编号选择");
 
             String c = Cli.cmd(in);
             if (c == null) return;
