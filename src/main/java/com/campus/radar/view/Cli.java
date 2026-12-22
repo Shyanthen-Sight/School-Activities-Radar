@@ -204,6 +204,31 @@ public final class Cli {
     }
 
     /**
+     * 横向条形图。labels/values/texts 一一对应，max 为满格刻度值。
+     * colors 每行一个 ANSI 色（可传 null 用单色），track=true 时尾部用 ░ 补足到满格。
+     * 布局：标签列固定宽 + 条形列固定宽 + 数值列右对齐，中文按显示宽度补齐。
+     */
+    public static void barChart(String[] labels, double[] values, String[] texts,
+                                double max, int barWidth, String[] colors, boolean track) {
+        int labelW = 0, textW = 0;
+        for (String l : labels) labelW = Math.max(labelW, width(l));
+        for (String t : texts) textW = Math.max(textW, width(t));
+        labelW += 2;
+        for (int i = 0; i < labels.length; i++) {
+            double ratio = max <= 0 ? 0 : values[i] / max;
+            ratio = Math.max(0, Math.min(1, ratio));
+            int filled = (int) Math.round(ratio * barWidth);
+            String color = colors == null ? BLUE : colors[i % colors.length];
+            StringBuilder bar = new StringBuilder(color);
+            bar.append(repeat("█", filled));
+            if (track) bar.append(SURFACE).append(repeat("░", barWidth - filled));
+            bar.append(RESET);
+            System.out.println("      " + SUBTXT + pad(labels[i], labelW) + RESET
+                    + " │ " + bar + " " + TEXT + padLeft(texts[i], textW) + RESET);
+        }
+    }
+
+    /**
      * 带边框的单行输入：顶边标题框 + 输入行（左右框线）+ 底边收口。
      * 三段边框显示宽度严格一致；先画出完整输入框，再把光标移回输入起点，
      * 避免“输入时框线缺右边/底边、回车后又多一行空白”的显示错位。

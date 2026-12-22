@@ -58,13 +58,14 @@ public class AdminMenu {
             Cli.item("7", "积分规则", "六类规则口径说明");
             Cli.item("8", "积分审核", "待审核流水通过/驳回，写审核记录");
             Cli.item("9", "分类统计", "六类积分分布与达标率");
-            Cli.item("10", "订阅管理", "跨用户查看与删除订阅关键词");
-            Cli.item("11", "用户管理", "查询用户、启停与角色调整");
-            Cli.item("12", "数据源切换", "并发采集+去重入库");
+            Cli.item("10", "图表统计", "字符条形图：六类均分/分数段/达标率");
+            Cli.item("11", "订阅管理", "跨用户查看与删除订阅关键词");
+            Cli.item("12", "用户管理", "查询用户、启停与角色调整");
+            Cli.item("13", "数据源切换", "并发采集+去重入库");
             Cli.item("0", "退出登录", "返回登录页");
             Cli.footer("输入编号选择", "管理员 · 系统控制台");
 
-            String c = Cli.promptCmd(in, "请选择功能（0~12）");
+            String c = Cli.promptCmd(in, "请选择功能（0~13）");
             if (c == null) { Cli.info("输入结束，已退出管理端"); return; }
             switch (c) {
                 case "1" -> pageActivities(activityDao.listAll(), in);
@@ -76,11 +77,12 @@ public class AdminMenu {
                 case "7" -> rulePage(in);
                 case "8" -> auditPage(in);
                 case "9" -> categoryStatsPage(in);
-                case "10" -> subscriptionAdminPage(in);
-                case "11" -> userManagePage(in);
-                case "12" -> dataSourcePage(in);
+                case "10" -> chartStatsPage(all, in);
+                case "11" -> subscriptionAdminPage(in);
+                case "12" -> userManagePage(in);
+                case "13" -> dataSourcePage(in);
                 case "0", "b" -> { Cli.clear(); Cli.ok("已退出管理端"); System.out.println(); return; }
-                default -> { Cli.err("无效选择，请输入 0~12"); Cli.pause(in); }
+                default -> { Cli.err("无效选择，请输入 0~13"); Cli.pause(in); }
             }
         }
     }
@@ -531,6 +533,102 @@ public class AdminMenu {
         Cli.table(new String[]{"身份", "参与判定", "达标人数", "达标率"}, rate);
         Cli.info("研究生只统计不判定；达标判定以审核通过的积分流水为准");
         Cli.pause(in);
+    }
+
+    /** 图表统计：按身份选择，字符条形图展示六类均分 / 分数段分布 + 达标率进度条 */
+    private void chartStatsPage(List<StudentProfile> all, Scanner in) throws SQLException {
+        while (true) {
+            Cli.clear();
+            Cli.banner("图表统计", "字符条形图 · 数据来自真实库");
+            Cli.breadcrumb("管理端", "图表统计");
+            Cli.item("1", "本科", "六类均分 / 分数段 / 达标率");
+            Cli.item("2", "专升本", "六类均分 / 分数段 / 达标率");
+            Cli.item("3", "研究生", "仅统计不判定");
+            Cli.item("0", "返回上一级", "回到管理端菜单");
+            String c = Cli.promptCmd(in, "选择身份（1/2/3/0）");
+            if (c == null || c.equals("0") || c.equals("b")) return;
+            String type = switch (c) {
+                case "1" -> "本科";
+                case "2" -> "专升本";
+                case "3" -> "研究生";
+                default -> null;
+            };
+            if (type == null) { Cli.err("无效选择，请输入 1~3 或 0"); Cli.pause(in); continue; }
+            drawCharts(type, all, in);
+        }
+    }
+
+    /** 绘制某身份的三张图表 */
+    private void drawCharts(String type, List<StudentProfile> all, Scanner in) throws SQLException {
+        List<StudentProfile> group = all.stream().filter(s -> type.equals(s.getStudentType())).toList();
+        Cli.clear();
+        Cli.banner("图表统计 · " + type, "共 " + group.size() + " 人 · 数值来自真实库");
+        Cli.breadcrumb("管理端", "图表统计", type);
+
+        // 一、六类平均分（画像快照）
+        String[] cats = {"德育", "智育", "体育", "美育", "劳育", "X模块"};
+        double[] sums = new double[6];
+        for (StudentProfile s : group) {
+            sums[0] += nvl(s.getDeScore()).doubleValue();
+            sums[1] += nvl(s.getIntScore()).doubleValue();
+            sums[2] += nvl(s.getPeScore()).doubleValue();
+            sums[3] += nvl(s.getAeScore()).doubleValue();
+            sums[4] += nvl(s.getLeScore()).doubleValue();
+            sums[5] += nvl(s.getxScore()).doubleValue();
+        }
+        String[] catTexts = new String[6];
+        double maxAvg = 0;
+        for (int i = 0; i < 6; i++) {
+            double avg = group.isEmpty() ? 0 : sums[i] / group.size();
+            catTexts[i] = fmt(BigDecimal.valueOf(avg));
+            maxAvg = Math.max(maxAvg, avg);
+        }
+        Cli.section("一、六类积分平均分（画像快照）");
+        Cli.barChart(cats, sums2avg(sums, group.size()), catTexts, maxAvg, 32,
+                new String[]{Cli.BLUE, Cli.TEAL, Cli.YELLOW, Cli.GREEN, Cli.MAUVE, Cli.RED}, false);
+
+        // 二、达标率进度条（按审核通过流水判定）
+        Cli.section("二、达标率（按积分流水 status=1 判定）");
+        if ("研究生".equals(type)) {
+            Cli.info("研究生只统计不判定，无达标率");
+        } else {
+            int judged = 0, passed = 0;
+            for (StudentProfile s : group) {
+                ScoreResult r = new ScoreService().judge(s.getStudentNo());
+                if (r.isJudged()) { judged++; if (r.isPassed()) passed++; }
+            }
+            double rate = judged == 0 ? 0 : passed * 100.0 / judged;
+            Cli.barChart(new String[]{"达标率"}, new double[]{rate},
+                    new String[]{String.format("%.1f%%", rate)}, 100, 32,
+                    new String[]{rate >= 50 ? Cli.GREEN : Cli.YELLOW}, true);
+            Cli.info("达标 " + passed + " / 参与判定 " + judged + " 人");
+        }
+
+        // 三、合计分分数段分布（画像快照）
+        Cli.section("三、合计积分分数段分布");
+        int[] seg = new int[5]; // <50 / 50-99 / 100-149 / 150-199 / >=200
+        for (StudentProfile s : group) {
+            double t = totalOf(s).doubleValue();
+            int k = t < 50 ? 0 : t < 100 ? 1 : t < 150 ? 2 : t < 200 ? 3 : 4;
+            seg[k]++;
+        }
+        String[] segNames = {"0-49", "50-99", "100-149", "150-199", "≥200"};
+        double[] segV = new double[5];
+        String[] segText = new String[5];
+        int maxSeg = 0;
+        for (int i = 0; i < 5; i++) {
+            segV[i] = seg[i]; segText[i] = String.valueOf(seg[i]); maxSeg = Math.max(maxSeg, seg[i]);
+        }
+        Cli.barChart(segNames, segV, segText, maxSeg, 32, null, false);
+
+        Cli.pause(in, "按回车返回身份选择…");
+    }
+
+    /** 把六类累加和换算为平均值数组 */
+    private static double[] sums2avg(double[] sums, int n) {
+        double[] out = new double[sums.length];
+        for (int i = 0; i < sums.length; i++) out[i] = n == 0 ? 0 : sums[i] / n;
+        return out;
     }
 
     /** M07 用户管理：分页查询用户、启停、角色调整 */
