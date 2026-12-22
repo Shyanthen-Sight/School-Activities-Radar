@@ -6,6 +6,8 @@ import com.campus.radar.entity.Activity;
 import com.campus.radar.model.StudentProfile;
 import com.campus.radar.service.ActivityService;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
@@ -89,9 +91,14 @@ public class AdminMenu {
                     if (found == null) {
                         Cli.err("未找到该学号：" + no);
                     } else {
-                        Cli.table(new String[]{"学号", "姓名", "性别", "学生类型", "班级"},
+                        Cli.table(new String[]{"学号", "姓名", "性别", "学生类型", "年级", "班级"},
                                 new String[][]{{found.getStudentNo(), found.getName(), found.getGender(),
-                                        found.getStudentType(), found.getClassName()}});
+                                        found.getStudentType(), nullToDash(found.getGrade()), nullToDash(found.getClassName())}});
+                        Cli.section("六类得分明细");
+                        Cli.table(new String[]{"德育", "智育", "体育", "美育", "劳育", "X模块", "合计"},
+                                new String[][]{{fmt(found.getDeScore()), fmt(found.getIntScore()),
+                                        fmt(found.getPeScore()), fmt(found.getAeScore()),
+                                        fmt(found.getLeScore()), fmt(found.getxScore()), fmt(totalOf(found))}});
                     }
                     Cli.pause(in);
                 }
@@ -159,9 +166,11 @@ public class AdminMenu {
             for (int i = from; i < to; i++) {
                 StudentProfile s = list.get(i);
                 rows[i - from] = new String[]{s.getStudentNo(), s.getName(), s.getStudentType(),
-                        s.getDeScore().toString(), s.getIntScore().toString()};
+                        fmt(s.getDeScore()), fmt(s.getIntScore()), fmt(s.getPeScore()),
+                        fmt(s.getAeScore()), fmt(s.getLeScore()), fmt(s.getxScore()),
+                        fmt(totalOf(s))};
             }
-            Cli.table(new String[]{"学号", "姓名", "学生类型", "德育", "智育"}, rows);
+            Cli.table(new String[]{"学号", "姓名", "学生类型", "德育", "智育", "体育", "美育", "劳育", "X模块", "合计"}, rows);
             Cli.footer("n 下一页 · p 上一页 · b 返回", "第 " + page + "/" + total + " 页 · 显示 " + (from + 1) + "-" + to + " / " + list.size());
             String c = Cli.cmd(in);
             if (c == null || c.equals("b") || c.isEmpty()) return;
@@ -175,5 +184,26 @@ public class AdminMenu {
     private String readNo(Scanner in) {
         String s = Cli.readLine(in);
         return s == null ? null : s.trim();
+    }
+
+    /** 分数统一保留一位小数；null 显示 0.0 */
+    private static String fmt(BigDecimal v) {
+        return (v == null ? BigDecimal.ZERO : v).setScale(1, RoundingMode.HALF_UP).toString();
+    }
+
+    /** 六类得分合计 */
+    private static BigDecimal totalOf(StudentProfile s) {
+        BigDecimal z = BigDecimal.ZERO;
+        if (s.getDeScore() != null) z = z.add(s.getDeScore());
+        if (s.getIntScore() != null) z = z.add(s.getIntScore());
+        if (s.getPeScore() != null) z = z.add(s.getPeScore());
+        if (s.getAeScore() != null) z = z.add(s.getAeScore());
+        if (s.getLeScore() != null) z = z.add(s.getLeScore());
+        if (s.getxScore() != null) z = z.add(s.getxScore());
+        return z;
+    }
+
+    private static String nullToDash(String s) {
+        return s == null || s.isEmpty() ? "—" : s;
     }
 }
