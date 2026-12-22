@@ -23,13 +23,14 @@ public class AdminMenu {
             Cli.line("3. 积分规则说明 (M03)");
             Cli.line("0. 退出登录");
             System.out.print("  请选择：");
-            int c = readInt(in, -1);
+            int c = Cli.readInt(in, -1);
+            if (c == -1) { Cli.err("输入结束，已退出"); break; }
             switch (c) {
                 case 1 -> listActivities();
                 case 2 -> listStudents();
                 case 3 -> Cli.info("积分规则见 schema.sql 的 score_rule 表");
-                case 0 -> loop = false;
-                default -> Cli.err("无效选择");
+                case 0 -> { Cli.ok("已退出管理端"); loop = false; }
+                default -> Cli.err("无效选择，请输入 0~3");
             }
         }
     }
@@ -44,10 +45,5 @@ public class AdminMenu {
         for (StudentProfile s : profileDao.listAll()) {
             Cli.line(s.getStudentNo() + "  " + s.getName() + "  " + s.getStudentType());
         }
-    }
-
-    private int readInt(Scanner in, int def) {
-        String s = in.next();
-        try { return Integer.parseInt(s); } catch (NumberFormatException e) { return def; }
     }
 }

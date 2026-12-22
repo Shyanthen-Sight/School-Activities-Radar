@@ -8,7 +8,7 @@ public class ScoreRuleFactory {
             case "本科" -> new UndergraduateRule();
             case "专升本" -> new JuniorCollegeRule();
             case "研究生" -> new GraduateRule();
-            default -> new GraduateRule();   // 未知身份按只统计处理
+            default -> new GraduateRule();
         };
     }
 }
