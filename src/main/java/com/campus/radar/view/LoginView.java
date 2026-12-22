@@ -18,7 +18,7 @@ public class LoginView {
             Cli.banner("校园活动雷达", "二课积分助手 · 统一登录");
             Cli.breadcrumb("登录");
             Cli.item("1", "管理员登录", "管理数据 / 活动 / 审核");
-            Cli.item("2", "用户登录", "查询 / 订阅 / 达标档案");
+            Cli.item("2", "学生登录", "学号登录 · 查询 / 订阅 / 达标档案");
             Cli.item("0", "退出程序", "");
             Cli.footer("输入 1~3 选择；b 返回");
 
@@ -35,11 +35,15 @@ public class LoginView {
 
             // —— 凭证页 ——
             Cli.clear();
-            Cli.banner(roleChoice == 1 ? "管理员登录" : "用户登录", "请输入账号凭证");
-            Cli.breadcrumb("登录", roleChoice == 1 ? "管理员" : "用户");
-            Cli.info("管理员 admin / admin123　用户 student / user123");
+            Cli.banner(roleChoice == 1 ? "管理员登录" : "学生登录", "请输入账号凭证");
+            Cli.breadcrumb("登录", roleChoice == 1 ? "管理员" : "学生");
+            if (roleChoice == 1) {
+                Cli.info("管理员账号：admin / admin123");
+            } else {
+                Cli.info("学号即账号，密码为学号后 6 位（例如 232154101137 / 101137）");
+            }
             System.out.println();
-            System.out.print("    用户名：");
+            System.out.print("    " + (roleChoice == 1 ? "用户名" : "学　号") + "：");
             String user = Cli.readLine(in);
             if (user == null) { Cli.err("输入结束，已退出"); return; }
             if (user.trim().equalsIgnoreCase("b")) continue; // 返回身份选择
@@ -65,7 +69,7 @@ public class LoginView {
             if (result.getRole() == Role.ADMIN) {
                 new AdminMenu().run(in);
             } else {
-                new UserMenu(result.getRole(), user.trim()).run(in);
+                new UserMenu(result.getRole(), user.trim(), result.getUserId(), result.getStudentNo()).run(in);
             }
             return;
         }

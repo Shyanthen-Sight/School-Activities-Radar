@@ -17,19 +17,20 @@ import java.util.Scanner;
 public class UserMenu {
     private final Role role;
     private final String username;
-    // 演示用户 user_id=2（student）；档案绑定本校真实学生 232154101137（夏飞，本科，合计200 达标临界）。
-    // 注：user 表未存学号关联字段，真实项目应在 user 表加 student_no 后从会话取。
-    private static final long USER_ID = 2;
-    private static final String STUDENT_NO = "232154101137";
+    // 登录态：userId 用于订阅/提醒，studentNo 用于档案/流水——均来自认证结果，实现数据隔离。
+    private final long userId;
+    private final String studentNo;
 
     private final ActivityDao activityDao = new ActivityDao();
     private final ActivityService activityService = new ActivityService(activityDao);
     private final SubscriptionService subscriptionService = new SubscriptionService();
     private final ScoreService scoreService = new ScoreService();
 
-    public UserMenu(Role role, String username) {
+    public UserMenu(Role role, String username, long userId, String studentNo) {
         this.role = role;
         this.username = username;
+        this.userId = userId;
+        this.studentNo = studentNo;
     }
 
     public void run(Scanner in) throws Exception {
@@ -107,7 +108,7 @@ public class UserMenu {
 
     /** 订阅匹配 */
     private void showMatches(Scanner in) throws SQLException {
-        List<Activity> hit = subscriptionService.match(USER_ID, activityDao.listAll());
+        List<Activity> hit = subscriptionService.match(userId, activityDao.listAll());
         Cli.clear();
         Cli.banner("订阅匹配", "命中 " + hit.size() + " 条活动");
         Cli.breadcrumb("用户端", "活动中心", "订阅匹配");
@@ -126,7 +127,7 @@ public class UserMenu {
 
     /** 新活动提醒 */
     private void doRemind(Scanner in) throws SQLException {
-        int n = new ReminderService().scanAndRemind(USER_ID, username, activityDao.listAll());
+        int n = new ReminderService().scanAndRemind(userId, username, activityDao.listAll());
         Cli.clear();
         Cli.banner("新活动提醒", "扫描完成");
         Cli.breadcrumb("用户端", "活动中心", "新活动提醒");
@@ -138,7 +139,7 @@ public class UserMenu {
     private void profilePage(Scanner in) throws SQLException {
         while (true) {
             Cli.clear();
-            Cli.banner("我的达标档案", "学号 " + STUDENT_NO + " · 六类积分与达标判定");
+            Cli.banner("我的达标档案", "学号 " + studentNo + " · 六类积分与达标判定");
             Cli.breadcrumb("用户端", "我的达标档案");
             Cli.item("1", "查看档案", "六类分明细与达标结论 (U05)");
             Cli.item("0", "返回上一级", "回到用户端菜单");
@@ -156,9 +157,9 @@ public class UserMenu {
 
     /** 展示真实学生档案：六类分 + 合计 + 达标结论 */
     private void showProfile(Scanner in) throws SQLException {
-        ScoreResult r = scoreService.judge(STUDENT_NO);
+        ScoreResult r = scoreService.judge(studentNo);
         Cli.clear();
-        Cli.banner("个人达标档案", "学号 " + STUDENT_NO);
+        Cli.banner("个人达标档案", "学号 " + studentNo);
         Cli.breadcrumb("用户端", "我的达标档案", "详情");
 
         String verdict = r.isJudged() ? (r.isPassed() ? "达标 ✔" : "未达标 ✘") : "仅统计（不判定）";
